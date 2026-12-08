@@ -13,8 +13,8 @@ Projekt odpowiada na dwa kluczowe pytania biznesowe:
 ### 1. Power BI – Analiza odchyleń kosztowych BOM (Strona 1)
 ![Power BI - Analiza Odchyleń Kosztowych BOM](screenshots/power-bi-1.PNG)
 
-### 2. Power BI – Optymalizacja R&D i Symulacja What-If (Strona 2)
-![Power BI - Optymalizacja R&D i Symulacja What-If](screenshots/power-bi-2.PNG)
+### 2. Power BI – Optymalizacja R&D i Symulacja Scenariuszy (Strona 2)
+![Power BI - Optymalizacja R&D i Symulacja Scenariuszy](screenshots/power-bi-2.PNG)
 
 ### 3. Microsoft Excel – Dashboard wykonawczy i model kalkulacyjny
 ![Excel - Dashboard wykonawczy KPI i wnioski](screenshots/excel-1.PNG)
