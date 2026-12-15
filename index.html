@@ -1,0 +1,3677 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="Interaktywny dashboard analityczny FAKRO: analiza odchyleń kosztowych BOM, optymalizacja R&D oraz symulator oszczędności What-If.">
+<title>FAKRO — Dashboard Power BI (BOM &amp; Optymalizacja R&amp;D)</title>
+<style>
+  :root {
+    --bg-canvas: #F3F3F3;
+    --bg-card: #FFFFFF;
+    --border-card: #E5E5E5;
+    --border-control: #B3B0AD;
+    --text-primary: #252423;
+    --text-dark: #1B1A19;
+    --text-muted: #605E5C;
+    --blue-pbi: #118DFF;
+    --navy-pbi: #12239E;
+    --orange-pbi: #E66C37;
+    --bar-pos: #DF4F59;
+    --bar-neg: #1CE0C9;
+    --prio-bg: #D9FAD9;
+    --font-main: "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, "Helvetica Neue", Arial, sans-serif;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  body {
+    font-family: var(--font-main);
+    background-color: var(--bg-canvas);
+    color: var(--text-primary);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Top Navigation Bar (Tabs + Clear Filters) */
+  .topbar {
+    background: #FFFFFF;
+    border-bottom: 1px solid #E1DFDD;
+    padding: 0 24px;
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+
+  .tabs {
+    display: flex;
+    align-items: stretch;
+    min-height: 44px;
+    gap: 4px;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .tabs::-webkit-scrollbar {
+    display: none;
+  }
+
+  .tab-btn {
+    background: transparent;
+    border: none;
+    border-bottom: 3px solid transparent;
+    padding: 0 14px;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--text-muted);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    white-space: nowrap;
+    flex-shrink: 0;
+    transition: color 0.15s, background-color 0.15s, border-color 0.15s;
+  }
+
+  .tab-btn:hover {
+    color: var(--text-primary);
+    background-color: #F8F8F8;
+  }
+
+  .tab-btn.active {
+    color: var(--text-dark);
+    font-weight: 600;
+    border-bottom-color: var(--blue-pbi);
+  }
+
+  .topbar-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .filter-badge {
+    font-size: 11px;
+    font-weight: 600;
+    color: #005A9E;
+    background: #EFF6FC;
+    border: 1px solid #C7E0F4;
+    padding: 3px 9px;
+    border-radius: 12px;
+    display: none;
+  }
+
+  .filter-badge.visible {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+
+  .clear-btn {
+    background: #FFFFFF;
+    border: 1px solid #D2D0CE;
+    border-radius: 4px;
+    padding: 5px 12px;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--text-primary);
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    transition: background-color 0.15s, border-color 0.15s;
+  }
+
+  .clear-btn:hover {
+    background: #F3F2F1;
+    border-color: #8A8886;
+  }
+
+  .clear-btn:active {
+    background: #EDEBE9;
+  }
+
+  .about-btn {
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 4px;
+    padding: 5px 10px;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--text-muted);
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    white-space: nowrap;
+    transition: color 0.15s, background-color 0.15s, border-color 0.15s;
+  }
+
+  .about-btn:hover {
+    color: var(--text-dark);
+    background: #F3F2F1;
+    border-color: #E1DFDD;
+  }
+
+  .table-scroll {
+    width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  /* Modal */
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(27, 26, 25, 0.48);
+    backdrop-filter: blur(2px);
+    z-index: 1100;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+  }
+
+  .modal-backdrop.open {
+    display: flex;
+  }
+
+  .modal-dialog {
+    background: #FFFFFF;
+    border: 1px solid #E1DFDD;
+    border-radius: 10px;
+    width: 100%;
+    max-width: 780px;
+    max-height: 88vh;
+    display: flex;
+    flex-direction: column;
+    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.22);
+    overflow: hidden;
+  }
+
+  .modal-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 20px;
+    border-bottom: 1px solid #EDEBE9;
+    background: #FAFAFA;
+  }
+
+  .modal-title {
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--text-dark);
+  }
+
+  .modal-close {
+    background: transparent;
+    border: none;
+    width: 30px;
+    height: 30px;
+    border-radius: 4px;
+    font-size: 20px;
+    line-height: 1;
+    color: var(--text-muted);
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .modal-close:hover {
+    background: #EDEBE9;
+    color: var(--text-dark);
+  }
+
+  .modal-body {
+    padding: 18px 20px 20px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    font-size: 13px;
+    line-height: 1.55;
+    color: var(--text-primary);
+  }
+
+  .modal-section-title {
+    font-size: 13.5px;
+    font-weight: 600;
+    color: var(--text-dark);
+    margin-bottom: 6px;
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
+
+  .modal-sec-badge {
+    width: 4px;
+    height: 14px;
+    border-radius: 2px;
+    background: var(--blue-pbi);
+    display: inline-block;
+  }
+
+  .star-schema-grid {
+    display: grid;
+    grid-template-columns: 1fr 1.15fr 1fr;
+    gap: 10px;
+    align-items: center;
+    background: #F8F8F8;
+    border: 1px solid #E5E5E5;
+    border-radius: 8px;
+    padding: 12px;
+  }
+
+  .schema-col {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .schema-box {
+    background: #FFFFFF;
+    border: 1px solid #D2D0CE;
+    border-radius: 6px;
+    padding: 8px 10px;
+    font-size: 11.5px;
+  }
+
+  .schema-box.fact {
+    border: 2px solid var(--blue-pbi);
+    background: #F5FAFF;
+  }
+
+  .schema-box-title {
+    font-weight: 600;
+    color: var(--text-dark);
+    margin-bottom: 3px;
+  }
+
+  .schema-box-sub {
+    color: var(--text-muted);
+    font-size: 11px;
+    line-height: 1.35;
+  }
+
+  .insights-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .insight-item {
+    background: #FAFAFA;
+    border: 1px solid #E5E5E5;
+    border-left: 3px solid var(--blue-pbi);
+    border-radius: 6px;
+    padding: 9px 12px;
+  }
+
+  .insight-item strong {
+    color: var(--text-dark);
+  }
+
+  /* Main Canvas */
+  .canvas {
+    width: 100%;
+    max-width: 1460px;
+    margin: 0 auto;
+    padding: 8px 18px 14px;
+    flex: 1;
+  }
+
+  .page {
+    display: none;
+  }
+
+  .page.active {
+    display: block;
+  }
+
+  /* Page 1 Top Section */
+  .p1-header {
+    display: flex;
+    align-items: center;
+    gap: 24px;
+    margin-bottom: 8px;
+  }
+
+  .slicers-col {
+    width: 240px;
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .slicer-group {
+    position: relative;
+  }
+
+  .slicer-label {
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--text-primary);
+    margin-bottom: 2px;
+  }
+
+  .slicer-btn {
+    width: 100%;
+    height: 27px;
+    background: #FFFFFF;
+    border: 1px solid var(--border-control);
+    border-radius: 3px;
+    padding: 0 8px;
+    font-family: inherit;
+    font-size: 12px;
+    color: var(--text-primary);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    cursor: pointer;
+    text-align: left;
+  }
+
+  .slicer-btn:hover {
+    border-color: #605E5C;
+  }
+
+  .slicer-btn.filtered {
+    border-color: var(--blue-pbi);
+    background: #F5FAFF;
+  }
+
+  .slicer-text {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .slicer-menu {
+    position: absolute;
+    top: calc(100% + 2px);
+    left: 0;
+    width: 100%;
+    background: #FFFFFF;
+    border: 1px solid #C8C6C4;
+    border-radius: 4px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.14);
+    z-index: 50;
+    padding: 4px 0;
+    max-height: 220px;
+    overflow-y: auto;
+    display: none;
+  }
+
+  .slicer-menu.open {
+    display: block;
+  }
+
+  .slicer-option {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 5px 10px;
+    font-size: 12px;
+    color: var(--text-primary);
+    cursor: pointer;
+    user-select: none;
+  }
+
+  .slicer-option:hover {
+    background: #F3F2F1;
+  }
+
+  .slicer-option input[type="checkbox"] {
+    accent-color: var(--text-primary);
+    width: 13px;
+    height: 13px;
+    cursor: pointer;
+  }
+
+  .p1-title-wrap {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding-right: 110px;
+  }
+
+  .page-title {
+    font-size: clamp(22px, 3.2vw, 40px);
+    font-weight: 400;
+    letter-spacing: -0.4px;
+    color: var(--text-primary);
+    line-height: 1.15;
+    text-align: center;
+  }
+
+  /* KPI Cards */
+  .p1-kpi-row {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr)) 245px;
+    gap: 12px;
+    max-width: 1320px;
+    margin-bottom: 10px;
+  }
+
+  .threshold-card {
+    background: #FFFFFF;
+    border: 1px solid #E5E5E5;
+    border-left: 3px solid #D13438;
+    border-radius: 10px;
+    padding: 9px 14px 10px;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
+    min-height: 70px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+
+  .threshold-input-wrap {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-top: 4px;
+  }
+
+  .threshold-num-box {
+    display: inline-flex;
+    align-items: center;
+    border: 1px solid var(--border-control);
+    border-radius: 4px;
+    background: #FFFFFF;
+    padding: 0 6px;
+    height: 28px;
+  }
+
+  .threshold-input {
+    width: 50px;
+    border: none;
+    outline: none;
+    font-family: inherit;
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--text-dark);
+    font-variant-numeric: tabular-nums;
+    background: transparent;
+  }
+
+  .threshold-unit {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-muted);
+  }
+
+  .threshold-count-pill {
+    font-size: 11px;
+    font-weight: 600;
+    padding: 3px 8px;
+    border-radius: 12px;
+    background: #FDE7E9;
+    color: #A4262C;
+    white-space: nowrap;
+  }
+
+  .threshold-count-pill.ok {
+    background: #DFF6DD;
+    color: #107C10;
+  }
+
+  .kpi-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border-card);
+    border-radius: 10px;
+    padding: 10px 15px 12px;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
+    min-height: 70px;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+  }
+
+  .kpi-label {
+    font-size: 11.5px;
+    font-weight: 400;
+    color: var(--text-muted);
+    margin-bottom: 6px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .kpi-value {
+    font-size: 23px;
+    font-weight: 600;
+    color: var(--text-dark);
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.2px;
+    line-height: 1.2;
+  }
+
+  /* Cards & Charts */
+  .card {
+    background: var(--bg-card);
+    border: 1px solid var(--border-card);
+    border-radius: 10px;
+    padding: 12px 16px 14px;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
+    min-width: 0;
+  }
+
+  .card-title {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--text-primary);
+    margin-bottom: 8px;
+  }
+
+  .p1-charts-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-bottom: 10px;
+  }
+
+  .chart-wrap {
+    width: 100%;
+    position: relative;
+  }
+
+  .chart-svg {
+    width: 100%;
+    height: auto;
+    display: block;
+    overflow: visible;
+  }
+
+  .chart-legend {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 14px;
+    margin-top: 6px;
+    font-size: 11.5px;
+    color: var(--text-muted);
+  }
+
+  .legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    cursor: pointer;
+    user-select: none;
+    transition: opacity 0.15s;
+  }
+
+  .legend-item.dimmed {
+    opacity: 0.35;
+  }
+
+  .legend-dot {
+    width: 9px;
+    height: 9px;
+    border-radius: 50%;
+    display: inline-block;
+    flex-shrink: 0;
+  }
+
+  /* Page 1 Table Card */
+  .p1-table-wrap {
+    max-width: 890px;
+    margin: 0 auto 12px;
+    padding: 10px 14px 12px;
+  }
+
+  /* Waterfall & Urgent Verification Cards on Page 1 */
+  .urgent-card {
+    margin-bottom: 12px;
+  }
+
+  .urgent-badge {
+    display: inline-block;
+    font-size: 11px;
+    font-weight: 600;
+    padding: 2px 8px;
+    border-radius: 12px;
+    background: #FDE7E9;
+    color: #A4262C;
+    margin-left: 8px;
+  }
+
+  .urgent-badge.ok {
+    background: #DFF6DD;
+    color: #107C10;
+  }
+
+  .type-pill {
+    display: inline-block;
+    font-size: 10.5px;
+    font-weight: 600;
+    padding: 1px 7px;
+    border-radius: 10px;
+  }
+
+  .type-pill.prd {
+    background: #EFF6FC;
+    color: #005A9E;
+  }
+
+  .type-pill.mat {
+    background: #FFF4CE;
+    color: #8A5100;
+  }
+
+  .export-btn {
+    background: #107C10;
+    border: 1px solid #0E6B0E;
+    border-radius: 4px;
+    padding: 5px 12px;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 600;
+    color: #FFFFFF;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    transition: background-color 0.15s;
+  }
+
+  .export-btn:hover {
+    background: #0E6B0E;
+  }
+
+  .export-btn:disabled {
+    background: #C8C6C4;
+    border-color: #C8C6C4;
+    cursor: not-allowed;
+  }
+
+  .export-status {
+    font-size: 11px;
+    color: #107C10;
+    font-weight: 500;
+  }
+
+  .waterfall-card {
+    margin-top: 12px;
+  }
+
+  .segmented-ctrl {
+    display: inline-flex;
+    background: #F3F2F1;
+    border: 1px solid #E1DFDD;
+    border-radius: 4px;
+    padding: 2px;
+    gap: 2px;
+  }
+
+  .seg-btn {
+    background: transparent;
+    border: none;
+    border-radius: 3px;
+    padding: 3px 10px;
+    font-family: inherit;
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--text-muted);
+    cursor: pointer;
+    transition: background-color 0.15s, color 0.15s;
+  }
+
+  .seg-btn:hover {
+    color: var(--text-dark);
+  }
+
+  .seg-btn.active {
+    background: #FFFFFF;
+    color: var(--text-dark);
+    font-weight: 600;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+  }
+
+  .wf-bar-group {
+    cursor: pointer;
+    transition: opacity 0.15s;
+  }
+
+  table.pbi-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  table.pbi-table thead th {
+    font-size: 11.5px;
+    font-weight: 400;
+    color: var(--text-muted);
+    padding: 6px 8px 7px;
+    border-bottom: 1px solid #D2D0CE;
+    text-align: left;
+    cursor: pointer;
+    user-select: none;
+    white-space: nowrap;
+    position: relative;
+  }
+
+  table.pbi-table thead th:hover {
+    color: var(--text-dark);
+  }
+
+  table.pbi-table thead th.num {
+    text-align: right;
+  }
+
+  .sort-arrow {
+    font-size: 9px;
+    margin-left: 3px;
+    color: var(--text-dark);
+    vertical-align: middle;
+  }
+
+  table.pbi-table tbody tr {
+    cursor: pointer;
+    transition: background-color 0.12s, opacity 0.15s;
+  }
+
+  table.pbi-table tbody tr:hover {
+    background-color: #F6F6F6;
+  }
+
+  table.pbi-table tbody tr.alert-row {
+    background-color: #FDF0F1;
+  }
+
+  table.pbi-table tbody tr.alert-row:hover {
+    background-color: #FBE2E4;
+  }
+
+  table.pbi-table tbody tr.alert-row td:first-child {
+    box-shadow: inset 3px 0 0 #D13438;
+  }
+
+  table.pbi-table tbody tr.alert-row td.alert-pct-cell {
+    color: #A4262C;
+    font-weight: 700;
+  }
+
+  table.pbi-table tbody tr.selected {
+    background-color: #EBF4FF;
+  }
+
+  table.pbi-table tbody tr.alert-row.selected {
+    background-color: #EBF4FF;
+  }
+
+  table.pbi-table tbody tr.dimmed {
+    opacity: 0.38;
+  }
+
+  table.pbi-table tbody td {
+    padding: 3px 8px;
+    color: var(--text-primary);
+    line-height: 1.4;
+  }
+
+  table.pbi-table tbody td.num {
+    text-align: right;
+    white-space: nowrap;
+  }
+
+  table.pbi-table tfoot td {
+    padding: 6px 8px 2px;
+    font-weight: 700;
+    color: var(--text-dark);
+    border-top: 1px solid #323130;
+    white-space: nowrap;
+  }
+
+  table.pbi-table tfoot td.num {
+    text-align: right;
+  }
+
+  /* Data Bar Cell in Page 1 Table */
+  .databar-cell {
+    position: relative;
+    min-width: 130px;
+    padding: 2px 8px !important;
+  }
+
+  .databar-track {
+    position: relative;
+    height: 22px;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+  }
+
+  .databar-fill {
+    position: absolute;
+    top: 2px;
+    bottom: 2px;
+    z-index: 1;
+    transition: width 0.2s ease, left 0.2s ease;
+  }
+
+  .databar-fill.pos {
+    background-color: var(--bar-pos);
+  }
+
+  .databar-fill.neg {
+    background-color: var(--bar-neg);
+  }
+
+  .databar-zero {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 0;
+    border-left: 1px dashed #484644;
+    z-index: 2;
+  }
+
+  .databar-val {
+    position: relative;
+    z-index: 3;
+    padding-right: 4px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Page 2 Layout */
+  .p2-title-wrap {
+    padding: 4px 0 14px;
+    text-align: center;
+  }
+
+  .p2-controls-row {
+    display: flex;
+    align-items: stretch;
+    gap: 28px;
+    margin-bottom: 12px;
+  }
+
+  .whatif-box {
+    width: 295px;
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding: 4px 2px;
+  }
+
+  .whatif-label {
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--text-primary);
+    margin-bottom: 6px;
+  }
+
+  .whatif-input-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+
+  .whatif-input {
+    width: 62px;
+    height: 24px;
+    background: #FFFFFF;
+    border: 1px solid #E1DFDD;
+    border-radius: 2px;
+    padding: 0 7px;
+    font-family: inherit;
+    font-size: 12px;
+    color: var(--text-primary);
+  }
+
+  .whatif-slider {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    height: 3px;
+    background: #605E5C;
+    border-radius: 2px;
+    outline: none;
+    cursor: pointer;
+  }
+
+  .whatif-slider::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: #FFFFFF;
+    border: 2px solid #323130;
+    cursor: pointer;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+  }
+
+  .whatif-slider::-moz-range-thumb {
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: #FFFFFF;
+    border: 2px solid #323130;
+    cursor: pointer;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+  }
+
+  .p2-kpi-row {
+    flex: 1;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 32px;
+  }
+
+  .p2-scatter-card {
+    margin-bottom: 12px;
+  }
+
+  .p2-table-card {
+    padding: 10px 16px 14px;
+  }
+
+  .rec-cell-prio {
+    background-color: var(--prio-bg);
+  }
+
+  /* Page 3: Symulator oszczędności (What-If) */
+  .p3-kpi-row {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 12px;
+    margin-bottom: 12px;
+  }
+
+  .kpi-val-pos {
+    color: #107C10;
+  }
+
+  .kpi-val-neg {
+    color: #D13438;
+  }
+
+  .p3-controls-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-bottom: 12px;
+  }
+
+  .card-header-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 10px;
+  }
+
+  .card-header-row .card-title {
+    margin-bottom: 0;
+  }
+
+  .mini-btn {
+    background: #FFFFFF;
+    border: 1px solid #D2D0CE;
+    border-radius: 3px;
+    padding: 3px 8px;
+    font-family: inherit;
+    font-size: 11px;
+    color: var(--text-primary);
+    cursor: pointer;
+  }
+
+  .mini-btn:hover {
+    background: #F3F2F1;
+    border-color: #8A8886;
+  }
+
+  .price-sliders-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .price-slider-row {
+    display: grid;
+    grid-template-columns: 165px 1fr 56px 96px;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .price-grp-name {
+    font-size: 12.5px;
+    font-weight: 500;
+    color: var(--text-primary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .price-grp-sub {
+    font-size: 10.5px;
+    color: var(--text-muted);
+  }
+
+  .price-range {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    height: 4px;
+    background: linear-gradient(to right, #D2D0CE 0%, #D2D0CE 49%, #605E5C 49%, #605E5C 51%, #D2D0CE 51%, #D2D0CE 100%);
+    border-radius: 2px;
+    outline: none;
+    cursor: pointer;
+  }
+
+  .price-range::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 15px;
+    height: 15px;
+    border-radius: 50%;
+    background: #FFFFFF;
+    border: 2px solid var(--blue-pbi);
+    cursor: pointer;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.22);
+  }
+
+  .price-range::-moz-range-thumb {
+    width: 15px;
+    height: 15px;
+    border-radius: 50%;
+    background: #FFFFFF;
+    border: 2px solid var(--blue-pbi);
+    cursor: pointer;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.22);
+  }
+
+  .price-pct-pill {
+    font-size: 12px;
+    font-weight: 600;
+    text-align: center;
+    padding: 2px 6px;
+    border-radius: 4px;
+    background: #F3F2F1;
+    color: var(--text-dark);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .price-pct-pill.save {
+    background: #DFF6DD;
+    color: #107C10;
+  }
+
+  .price-pct-pill.cost {
+    background: #FDE7E9;
+    color: #A4262C;
+  }
+
+  .price-pln-delta {
+    font-size: 11.5px;
+    text-align: right;
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  /* Toggle Switch */
+  .toggle-box {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 9px 12px;
+    background: #F8F8F8;
+    border: 1px solid #E5E5E5;
+    border-radius: 6px;
+    margin-bottom: 10px;
+  }
+
+  .toggle-label-title {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--text-dark);
+  }
+
+  .toggle-label-sub {
+    font-size: 11px;
+    color: var(--text-muted);
+    margin-top: 2px;
+  }
+
+  .switch-wrap {
+    position: relative;
+    display: inline-block;
+    width: 44px;
+    height: 24px;
+    flex-shrink: 0;
+  }
+
+  .switch-wrap input {
+    opacity: 0;
+    width: 0;
+    height: 0;
+  }
+
+  .switch-slider {
+    position: absolute;
+    cursor: pointer;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background-color: #C8C6C4;
+    border-radius: 24px;
+    transition: background-color 0.2s;
+  }
+
+  .switch-slider:before {
+    position: absolute;
+    content: "";
+    height: 18px;
+    width: 18px;
+    left: 3px;
+    bottom: 3px;
+    background-color: #FFFFFF;
+    border-radius: 50%;
+    transition: transform 0.2s;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+  }
+
+  .switch-wrap input:checked + .switch-slider {
+    background-color: var(--blue-pbi);
+  }
+
+  .switch-wrap input:checked + .switch-slider:before {
+    transform: translateX(20px);
+  }
+
+  .prod-checklist {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 5px 10px;
+  }
+
+  .prod-check-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 6px;
+    padding: 4px 6px;
+    border-radius: 4px;
+    border: 1px solid transparent;
+    font-size: 11.5px;
+    cursor: pointer;
+    user-select: none;
+  }
+
+  .prod-check-item:hover {
+    background: #F6F6F6;
+  }
+
+  .prod-check-item.has-var {
+    border-color: #EDEBE9;
+    background: #FCFCFC;
+  }
+
+  .prod-check-item.disabled {
+    opacity: 0.52;
+    cursor: default;
+  }
+
+  .prod-check-item input[type="checkbox"] {
+    margin-top: 2px;
+    accent-color: var(--blue-pbi);
+    cursor: pointer;
+  }
+
+  .prod-var-tag {
+    display: inline-block;
+    font-size: 10px;
+    color: #005A9E;
+    background: #EFF6FC;
+    border-radius: 3px;
+    padding: 0 4px;
+    margin-left: 3px;
+    font-weight: 600;
+  }
+
+  .prod-novar-tag {
+    display: inline-block;
+    font-size: 10px;
+    color: var(--text-muted);
+  }
+
+  .p3-bottom-grid {
+    display: grid;
+    grid-template-columns: 0.95fr 1.25fr;
+    gap: 12px;
+  }
+
+  .variant-pill {
+    display: inline-block;
+    font-size: 10.5px;
+    font-weight: 600;
+    padding: 1px 6px;
+    border-radius: 10px;
+    background: #DFF6DD;
+    color: #107C10;
+    white-space: nowrap;
+  }
+
+  .variant-pill.none {
+    background: #F3F2F1;
+    color: #605E5C;
+    font-weight: 400;
+  }
+
+  /* Tooltip */
+  .pbi-tooltip {
+    position: fixed;
+    pointer-events: none;
+    background: #252423;
+    color: #FFFFFF;
+    padding: 8px 11px;
+    border-radius: 4px;
+    font-size: 12px;
+    line-height: 1.45;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.24);
+    z-index: 1000;
+    display: none;
+    max-width: 310px;
+  }
+
+  .pbi-tooltip .tt-title {
+    font-weight: 600;
+    margin-bottom: 4px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.16);
+    padding-bottom: 3px;
+  }
+
+  .pbi-tooltip .tt-row {
+    display: flex;
+    justify-content: space-between;
+    gap: 14px;
+  }
+
+  .pbi-tooltip .tt-key {
+    color: #D2D0CE;
+  }
+
+  .pbi-tooltip .tt-val {
+    font-weight: 600;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* SVG Interactive elements */
+  .bar-group {
+    cursor: pointer;
+    transition: opacity 0.15s;
+  }
+
+  .line-point-group {
+    cursor: pointer;
+    transition: opacity 0.15s;
+  }
+
+  .scatter-dot {
+    cursor: pointer;
+    transition: opacity 0.15s, r 0.15s;
+  }
+
+  @media (max-width: 1150px) {
+    .topbar {
+      padding: 4px 12px;
+    }
+    .p1-header {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 12px;
+    }
+    .slicers-col {
+      width: 100%;
+      flex-direction: row;
+      flex-wrap: wrap;
+    }
+    .slicer-group {
+      flex: 1;
+      min-width: 160px;
+    }
+    .p1-title-wrap {
+      padding-right: 0;
+    }
+    .p1-kpi-row {
+      max-width: 100%;
+      grid-template-columns: repeat(auto-fit, minmax(165px, 1fr));
+    }
+    .p1-charts-row {
+      grid-template-columns: 1fr;
+    }
+    .p2-controls-row {
+      flex-direction: column;
+    }
+    .whatif-box {
+      width: 100%;
+      max-width: 340px;
+    }
+    .p2-kpi-row {
+      grid-template-columns: repeat(auto-fit, minmax(165px, 1fr));
+      gap: 12px;
+    }
+    .p3-kpi-row {
+      grid-template-columns: repeat(auto-fit, minmax(165px, 1fr));
+    }
+    .p3-controls-grid,
+    .p3-bottom-grid,
+    .prod-checklist {
+      grid-template-columns: 1fr;
+    }
+    .price-slider-row {
+      grid-template-columns: 130px 1fr 50px 84px;
+    }
+  }
+
+  @media (max-width: 720px) {
+    .canvas {
+      padding: 8px 10px 18px;
+    }
+    .topbar-actions {
+      width: 100%;
+      justify-content: flex-end;
+      padding-bottom: 4px;
+    }
+    .card-header-row {
+      flex-wrap: wrap;
+    }
+    .segmented-ctrl {
+      flex-wrap: wrap;
+    }
+    .price-slider-row {
+      grid-template-columns: 1fr 54px;
+      gap: 6px;
+    }
+    .price-slider-row input.price-range {
+      grid-column: 1 / -1;
+      order: 3;
+    }
+    .price-slider-row .price-pln-delta {
+      grid-column: 2;
+      order: 2;
+      text-align: right;
+    }
+    .star-schema-grid {
+      grid-template-columns: 1fr;
+    }
+    .chart-wrap {
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+    #scatterChartSvg,
+    #waterfallSvg {
+      min-width: 640px;
+    }
+  }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <nav class="tabs" role="tablist" aria-label="Strony raportu">
+    <button class="tab-btn active" data-page="page1" role="tab" aria-selected="true">
+      Analiza Odchyleń BOM
+    </button>
+    <button class="tab-btn" data-page="page2" role="tab" aria-selected="false">
+      Optymalizacja R&amp;D
+    </button>
+    <button class="tab-btn" data-page="page3" role="tab" aria-selected="false">
+      Symulator oszczędności (What-If)
+    </button>
+  </nav>
+  <div class="topbar-actions">
+    <span id="filterBadge" class="filter-badge"></span>
+    <button id="aboutBtn" class="about-btn" type="button" title="Informacje o projekcie, modelu danych i wnioskach">
+      <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5">
+        <circle cx="8" cy="8" r="6.5"/>
+        <path d="M8 7v4M8 4.8v.4"/>
+      </svg>
+      O projekcie / Metodologia
+    </button>
+    <button id="clearFiltersBtn" class="clear-btn" type="button" title="Resetuj wszystkie filtry, cross-filtry i symulację">
+      <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5">
+        <path d="M2 3h12L9.5 8.5v4.2l-3 1.3V8.5L2 3z"/>
+        <path d="M11 11l4 4M15 11l-4 4"/>
+      </svg>
+      Wyczyść filtry
+    </button>
+  </div>
+</header>
+
+<main class="canvas">
+  <!-- PAGE 1: Analiza Odchyleń Kosztowych BOM -->
+  <section id="page1" class="page active" aria-label="Analiza Odchyleń Kosztowych BOM">
+    <div class="p1-header">
+      <div class="slicers-col">
+        <div class="slicer-group" data-slicer="kategoria">
+          <div class="slicer-label">Kategoria</div>
+          <button type="button" class="slicer-btn" aria-haspopup="listbox">
+            <span class="slicer-text">Wszystkie</span>
+            <span>&#8964;</span>
+          </button>
+          <div class="slicer-menu" role="listbox"></div>
+        </div>
+        <div class="slicer-group" data-slicer="grupa">
+          <div class="slicer-label">Grupa materiałowa</div>
+          <button type="button" class="slicer-btn" aria-haspopup="listbox">
+            <span class="slicer-text">Wszystkie</span>
+            <span>&#8964;</span>
+          </button>
+          <div class="slicer-menu" role="listbox"></div>
+        </div>
+        <div class="slicer-group" data-slicer="okres">
+          <div class="slicer-label">Okres</div>
+          <button type="button" class="slicer-btn" aria-haspopup="listbox">
+            <span class="slicer-text">Wszystkie</span>
+            <span>&#8964;</span>
+          </button>
+          <div class="slicer-menu" role="listbox"></div>
+        </div>
+      </div>
+
+      <div class="p1-title-wrap">
+        <h1 class="page-title">Analiza Odchyleń Kosztowych BOM</h1>
+      </div>
+    </div>
+
+    <div class="p1-kpi-row">
+      <div class="kpi-card">
+        <div class="kpi-label">Koszt planowany</div>
+        <div class="kpi-value" id="kpiPlan">—</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Koszt rzeczywisty</div>
+        <div class="kpi-value" id="kpiRzecz">—</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Odchylenie budżetowe (PLN)</div>
+        <div class="kpi-value" id="kpiOdchPln">—</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Odchylenie budżetowe (%)</div>
+        <div class="kpi-value" id="kpiOdchPct">—</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Udział odchylenia cenowego (%)</div>
+        <div class="kpi-value" id="kpiUdzCenPct">—</div>
+      </div>
+      <div class="threshold-card">
+        <label class="kpi-label" for="alertThresholdInput">Próg alarmowy odchylenia (%)</label>
+        <div class="threshold-input-wrap">
+          <div class="threshold-num-box">
+            <input id="alertThresholdInput" class="threshold-input" type="number" step="0.5" min="-50" max="100" value="5" aria-label="Próg alarmowy odchylenia procent" />
+            <span class="threshold-unit">%</span>
+          </div>
+          <span id="thresholdCountPill" class="threshold-count-pill">8 alertów</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="p1-charts-row">
+      <div class="card">
+        <div class="card-title">Dekompozycja odchyleń wg grupy materiałowej (cena vs zużycie)</div>
+        <div class="chart-wrap">
+          <svg id="barChartSvg" class="chart-svg" viewBox="0 0 680 220"></svg>
+        </div>
+        <div class="chart-legend">
+          <span class="legend-item" data-series="cenowe">
+            <span class="legend-dot" style="background: var(--blue-pbi);"></span>
+            Odchylenie cenowe (PLN)
+          </span>
+          <span class="legend-item" data-series="zuzycia">
+            <span class="legend-dot" style="background: var(--navy-pbi);"></span>
+            Odchylenie zużycia (PLN)
+          </span>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Dynamika odchylenia całkowitego w kwartałach</div>
+        <div class="chart-wrap">
+          <svg id="lineChartSvg" class="chart-svg" viewBox="0 0 680 244"></svg>
+        </div>
+      </div>
+    </div>
+
+    <div class="card p1-table-wrap">
+      <div class="table-scroll">
+        <table class="pbi-table" id="p1Table">
+          <thead>
+            <tr>
+              <th data-col="name">Nazwa produktu <span class="sort-arrow"></span></th>
+              <th data-col="kosztRzecz" class="num">Koszt rzeczywisty (PLN) <span class="sort-arrow"></span></th>
+              <th data-col="udzial" class="num">Udział w koszcie (%) <span class="sort-arrow"></span></th>
+              <th data-col="odchPln" class="num">Odchylenie budżetowe (PLN) <span class="sort-arrow">&#9660;</span></th>
+              <th data-col="odchPct" class="num">Odchylenie (%) <span class="sort-arrow"></span></th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+          <tfoot></tfoot>
+        </table>
+      </div>
+    </div>
+
+    <div class="card urgent-card" id="urgentCard">
+      <div class="card-header-row">
+        <div style="display:flex;align-items:center;flex-wrap:wrap;gap:4px;">
+          <div class="card-title">Do pilnej weryfikacji</div>
+          <span id="urgentBadge" class="urgent-badge"></span>
+        </div>
+        <div style="display:flex;align-items:center;gap:10px;">
+          <span id="exportStatus" class="export-status"></span>
+          <button id="exportCsvBtn" class="export-btn" type="button">
+            <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6">
+              <path d="M8 2v8M4.5 7.5L8 11l3.5-3.5M3 13.5h10"/>
+            </svg>
+            Eksportuj do CSV
+          </button>
+        </div>
+      </div>
+      <div class="table-scroll">
+        <table class="pbi-table" id="urgentTable">
+          <thead>
+            <tr>
+              <th>Typ</th>
+              <th>ID</th>
+              <th>Nazwa produktu / materiału</th>
+              <th>Kategoria / Grupa</th>
+              <th class="num">Koszt planowany (PLN)</th>
+              <th class="num">Koszt rzeczywisty (PLN)</th>
+              <th class="num">Odchylenie (PLN)</th>
+              <th class="num">Odchylenie (%)</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card waterfall-card">
+      <div class="card-header-row">
+        <div class="card-title">Wykres kaskadowy (Waterfall): przejście od kosztu planowanego (Plan) do rzeczywistego (Wykonanie)</div>
+        <div class="segmented-ctrl" id="wfModeCtrl" role="group" aria-label="Tryb rozbicia wykresu kaskadowego">
+          <button type="button" class="seg-btn active" data-mode="materials">Top 5 materiałów</button>
+          <button type="button" class="seg-btn" data-mode="factors">Cena vs Zużycie</button>
+          <button type="button" class="seg-btn" data-mode="products">Top 5 produktów</button>
+        </div>
+      </div>
+      <div class="chart-wrap">
+        <svg id="waterfallSvg" class="chart-svg" viewBox="0 0 1380 285"></svg>
+      </div>
+      <div class="chart-legend">
+        <span class="legend-item" style="cursor:default;">
+          <span class="legend-dot" style="background: #2B3A4A;"></span>
+          Plan / Wykonanie (koszt całkowity)
+        </span>
+        <span class="legend-item" style="cursor:default;">
+          <span class="legend-dot" style="background: #DF4F59;"></span>
+          Wzrost kosztu (przekroczenie budżetu)
+        </span>
+        <span class="legend-item" style="cursor:default;">
+          <span class="legend-dot" style="background: #00B294;"></span>
+          Spadek kosztu (oszczędność)
+        </span>
+        <span id="wfAxisNote" style="margin-left:auto;font-size:11px;color:#605E5C;"></span>
+      </div>
+    </div>
+  </section>
+
+  <!-- PAGE 2: Optymalizacja R&D i Symulacja What-If -->
+  <section id="page2" class="page" aria-label="Optymalizacja R&amp;D i Symulacja What-If">
+    <div class="p2-title-wrap">
+      <h1 class="page-title">Optymalizacja R&amp;D i Symulacja What-If</h1>
+    </div>
+
+    <div class="p2-controls-row">
+      <div class="whatif-box">
+        <div class="whatif-label">Realizacja oszczędności (%)</div>
+        <div class="whatif-input-row">
+          <input id="whatIfText" class="whatif-input" type="text" value="100%" aria-label="Realizacja oszczędności procent" />
+        </div>
+        <input id="whatIfSlider" class="whatif-slider" type="range" min="50" max="115" step="5" value="100" aria-label="Suwak realizacji oszczędności" />
+      </div>
+
+      <div class="p2-kpi-row">
+        <div class="kpi-card">
+          <div class="kpi-label">Oszczędność symulowana</div>
+          <div class="kpi-value" id="kpiSymOszcz">—</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">CAPEX wdrożenia (priorytet)</div>
+          <div class="kpi-value" id="kpiCapexPrio">—</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Okres zwrotu (mies.)</div>
+          <div class="kpi-value" id="kpiPayback">—</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">Odchylenie po wdrożeniu</div>
+          <div class="kpi-value" id="kpiOdchPo">—</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card p2-scatter-card">
+      <div class="card-title">Macierz priorytetów R&amp;D: Roczna oszczędność vs CAPEX</div>
+      <div class="chart-wrap">
+        <svg id="scatterChartSvg" class="chart-svg" viewBox="0 0 1380 265"></svg>
+      </div>
+      <div class="chart-legend" id="scatterLegend"></div>
+    </div>
+
+    <div class="card p2-table-card">
+      <div class="table-scroll">
+        <table class="pbi-table" id="p2Table">
+          <thead>
+            <tr>
+              <th data-col="id">ID wariantu <span class="sort-arrow">&#9650;</span></th>
+              <th data-col="produkt">Nazwa produktu <span class="sort-arrow"></span></th>
+              <th data-col="grupa">Grupa materiałowa <span class="sort-arrow"></span></th>
+              <th data-col="dostawca">Nowy dostawca <span class="sort-arrow"></span></th>
+              <th data-col="capex" class="num">Koszt wdrożenia CAPEX (PLN) <span class="sort-arrow"></span></th>
+              <th data-col="oszcz" class="num">Roczna oszczędność (PLN) <span class="sort-arrow"></span></th>
+              <th data-col="rek">Rekomendacja <span class="sort-arrow"></span></th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+          <tfoot></tfoot>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- PAGE 3: Symulator oszczędności (What-If) -->
+  <section id="page3" class="page" aria-label="Symulator oszczędności What-If">
+    <div class="p2-title-wrap">
+      <h1 class="page-title">Symulator oszczędności (What-If)</h1>
+    </div>
+
+    <div class="p3-kpi-row">
+      <div class="kpi-card">
+        <div class="kpi-label">Obecne wykonanie (koszt całkowity)</div>
+        <div class="kpi-value" id="simKpiCurrent">—</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Nowy koszt całkowity</div>
+        <div class="kpi-value" id="simKpiNew">—</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Różnica względem wykonania (PLN)</div>
+        <div class="kpi-value" id="simKpiDiff">—</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Oszczędność (%)</div>
+        <div class="kpi-value" id="simKpiPct">—</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">CAPEX aktywnych wariantów</div>
+        <div class="kpi-value" id="simKpiCapex">—</div>
+      </div>
+    </div>
+
+    <div class="p3-controls-grid">
+      <div class="card">
+        <div class="card-header-row">
+          <div class="card-title">Zmiana cen głównych kategorii materiałów (-20% do +20%)</div>
+          <button id="simResetPricesBtn" class="mini-btn" type="button">Resetuj ceny (0%)</button>
+        </div>
+        <div id="priceSlidersList" class="price-sliders-list"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-header-row">
+          <div class="card-title">Zamiana na najtańszy wariant materiałowy (Warianty_Materialowe)</div>
+          <div style="display:flex;gap:6px;">
+            <button id="simSelectAllProdBtn" class="mini-btn" type="button">Zaznacz z wariantami</button>
+            <button id="simClearProdBtn" class="mini-btn" type="button">Odznacz</button>
+          </div>
+        </div>
+
+        <label class="toggle-box" for="simVariantToggle">
+          <div>
+            <div class="toggle-label-title">Przejdź na najtańszy dostępny wariant materiałowy</div>
+            <div class="toggle-label-sub">Zastępuje koszt jednostkowy w Fact_BOM_Wykonanie kosztem zamiennika dla wybranych produktów</div>
+          </div>
+          <span class="switch-wrap">
+            <input id="simVariantToggle" type="checkbox" />
+            <span class="switch-slider"></span>
+          </span>
+        </label>
+
+        <div id="simProdChecklist" class="prod-checklist"></div>
+      </div>
+    </div>
+
+    <div class="p3-bottom-grid">
+      <div class="card">
+        <div class="card-title">Obecne wykonanie vs Nowy koszt (wg grupy materiałowej)</div>
+        <div class="chart-wrap">
+          <svg id="simChartSvg" class="chart-svg" viewBox="0 0 620 245"></svg>
+        </div>
+        <div class="chart-legend">
+          <span class="legend-item" style="cursor:default;">
+            <span class="legend-dot" style="background: #8A8886;"></span>
+            Koszt obecny (wykonanie)
+          </span>
+          <span class="legend-item" style="cursor:default;">
+            <span class="legend-dot" style="background: var(--blue-pbi);"></span>
+            Nowy koszt (What-If)
+          </span>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">Wpływ symulacji w podziale na produkty</div>
+        <div class="table-scroll">
+          <table class="pbi-table" id="p3Table">
+            <thead>
+              <tr>
+                <th data-col="name">Nazwa produktu <span class="sort-arrow"></span></th>
+                <th data-col="variants">Wariant <span class="sort-arrow"></span></th>
+                <th data-col="curCost" class="num">Obecny koszt (PLN) <span class="sort-arrow"></span></th>
+                <th data-col="newCost" class="num">Nowy koszt (PLN) <span class="sort-arrow"></span></th>
+                <th data-col="diff" class="num">Różnica (PLN) <span class="sort-arrow">&#9650;</span></th>
+                <th data-col="savPct" class="num">Oszczędność (%) <span class="sort-arrow"></span></th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+            <tfoot></tfoot>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<div id="tooltip" class="pbi-tooltip"></div>
+
+<!-- Modal: O projekcie / Metodologia -->
+<div id="aboutModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="aboutModalTitle">
+  <div class="modal-dialog">
+    <div class="modal-header">
+      <h2 id="aboutModalTitle" class="modal-title">O projekcie / Metodologia</h2>
+      <button id="aboutCloseBtn" class="modal-close" type="button" aria-label="Zamknij okno">&times;</button>
+    </div>
+    <div class="modal-body" id="aboutModalBody"></div>
+  </div>
+</div>
+
+<script>
+(function() {
+  const RAW_DATA = {"materials": [{"ID_Materialu": "MAT-01", "Nazwa_Materialu": "Drewno sosnowe klejone warstwowo", "Grupa_Materialowa": "Drewno", "JM": "mb", "Cena_Plan_PLN": 28.5, "Dostawca_Obecny": "Tartak Podhale Sp. z o.o."}, {"ID_Materialu": "MAT-02", "Nazwa_Materialu": "Pakiet 2-szybowy energooszczędny U3", "Grupa_Materialowa": "Szkło", "JM": "szt", "Cena_Plan_PLN": 215, "Dostawca_Obecny": "GlasPol S.A."}, {"ID_Materialu": "MAT-03", "Nazwa_Materialu": "Pakiet 3-szybowy termoizolacyjny U4", "Grupa_Materialowa": "Szkło", "JM": "szt", "Cena_Plan_PLN": 310, "Dostawca_Obecny": "GlasPol S.A."}, {"ID_Materialu": "MAT-04", "Nazwa_Materialu": "Pakiet 4-szybowy pasywny U5 (krypton)", "Grupa_Materialowa": "Szkło", "JM": "szt", "Cena_Plan_PLN": 460, "Dostawca_Obecny": "EuroGlass CZ"}, {"ID_Materialu": "MAT-05", "Nazwa_Materialu": "Profil PVC wielokomorowy biały", "Grupa_Materialowa": "Tworzywa", "JM": "mb", "Cena_Plan_PLN": 24, "Dostawca_Obecny": "PlastProfil Polska"}, {"ID_Materialu": "MAT-06", "Nazwa_Materialu": "Okucia obwiedniowe i zawiasy preSelect", "Grupa_Materialowa": "Metal i okucia", "JM": "kpl", "Cena_Plan_PLN": 96, "Dostawca_Obecny": "MetalTech S.A."}, {"ID_Materialu": "MAT-07", "Nazwa_Materialu": "Oblachowanie zewnętrzne aluminiowe lakierowane", "Grupa_Materialowa": "Metal i okucia", "JM": "kpl", "Cena_Plan_PLN": 95, "Dostawca_Obecny": "AluSystem Sp. z o.o."}, {"ID_Materialu": "MAT-08", "Nazwa_Materialu": "Uszczelka obwodowa EPDM wielokomorowa", "Grupa_Materialowa": "Uszczelnienia i izolacje", "JM": "mb", "Cena_Plan_PLN": 4.2, "Dostawca_Obecny": "GumaFlex Sp. z o.o."}, {"ID_Materialu": "MAT-09", "Nazwa_Materialu": "Blok termoizolacyjny EPS / wełna obwodowa", "Grupa_Materialowa": "Uszczelnienia i izolacje", "JM": "kpl", "Cena_Plan_PLN": 18.5, "Dostawca_Obecny": "TermoIzol Sp. z o.o."}, {"ID_Materialu": "MAT-10", "Nazwa_Materialu": "Drabinka sosnowa 3-segmentowa + klapa termo", "Grupa_Materialowa": "Drewno", "JM": "kpl", "Cena_Plan_PLN": 165, "Dostawca_Obecny": "Tartak Podhale Sp. z o.o."}, {"ID_Materialu": "MAT-11", "Nazwa_Materialu": "Mechanizm nożycowy stalowy malowany proszkowo", "Grupa_Materialowa": "Metal i okucia", "JM": "kpl", "Cena_Plan_PLN": 340, "Dostawca_Obecny": "StalForm S.A."}, {"ID_Materialu": "MAT-12", "Nazwa_Materialu": "Tkanina solarna z włókna szklanego + napęd PV", "Grupa_Materialowa": "Tworzywa", "JM": "kpl", "Cena_Plan_PLN": 385, "Dostawca_Obecny": "SunTech Systems"}], "products": [{"ID_Produktu": "PRD-01", "Nazwa_Produktu": "Okno dachowe drewniane FTP-V U3 78x118", "Kategoria": "Okna dachowe", "Cena_Sprzedazy_PLN": 1450, "Plan_Produkcji_Szt_Rok": 14000}, {"ID_Produktu": "PRD-02", "Nazwa_Produktu": "Okno dachowe PVC PTP-V U4 78x140", "Kategoria": "Okna dachowe", "Cena_Sprzedazy_PLN": 1720, "Plan_Produkcji_Szt_Rok": 10000}, {"ID_Produktu": "PRD-03", "Nazwa_Produktu": "Okno uchylno-obrotowe FPP-V preSelect U5 78x140", "Kategoria": "Okna dachowe", "Cena_Sprzedazy_PLN": 2390, "Plan_Produkcji_Szt_Rok": 6000}, {"ID_Produktu": "PRD-04", "Nazwa_Produktu": "Wyłaz dachowy termoizolacyjny FWR U3 54x75", "Kategoria": "Wyłazy dachowe", "Cena_Sprzedazy_PLN": 1120, "Plan_Produkcji_Szt_Rok": 5000}, {"ID_Produktu": "PRD-05", "Nazwa_Produktu": "Schody strychowe drewniane LWK Komfort 70x120", "Kategoria": "Schody strychowe", "Cena_Sprzedazy_PLN": 680, "Plan_Produkcji_Szt_Rok": 16000}, {"ID_Produktu": "PRD-06", "Nazwa_Produktu": "Schody strychowe nożycowe metalowe LST 70x120", "Kategoria": "Schody strychowe", "Cena_Sprzedazy_PLN": 1290, "Plan_Produkcji_Szt_Rok": 4500}, {"ID_Produktu": "PRD-07", "Nazwa_Produktu": "Kołnierz uszczelniający EZV-A 78x118", "Kategoria": "Akcesoria montażowe", "Cena_Sprzedazy_PLN": 290, "Plan_Produkcji_Szt_Rok": 20000}, {"ID_Produktu": "PRD-08", "Nazwa_Produktu": "Markiza zewnętrzna elektryczna AMZ Solar 78x118", "Kategoria": "Osłony zewnętrzne", "Cena_Sprzedazy_PLN": 940, "Plan_Produkcji_Szt_Rok": 7500}], "factBom": [{"Okres": "2026-Q1", "Zaklad": "Nowy Sącz", "ID_Produktu": "PRD-01", "ID_Materialu": "MAT-01", "Norma_Plan_JM": 4.2, "Zuzycie_Rzecz_JM": 4.33, "Cena_Rzecz_PLN": 29.07, "Produkcja_Rzecz_Szt": 2100, "Koszt_Jedn_Plan": 119.7, "Koszt_Jedn_Rzecz": 125.8731, "Koszt_Calk_Plan": 251370, "Koszt_Calk_Rzecz": 264333.51, "Odchylenie_Calk_PLN": 12963.51, "Odchylenie_Cenowe_PLN": 5183.01, "Odchylenie_Zuzycia_PLN": 7780.49999999999, "Nr_Kwartalu": 1}, {"Okres": "2026-Q1", "Zaklad": "Nowy Sącz", "ID_Produktu": "PRD-01", "ID_Materialu": "MAT-02", "Norma_Plan_JM": 1, "Zuzycie_Rzecz_JM": 1, "Cena_Rzecz_PLN": 215, "Produkcja_Rzecz_Szt": 2100, "Koszt_Jedn_Plan": 215, "Koszt_Jedn_Rzecz": 215, "Koszt_Calk_Plan": 451500, "Koszt_Calk_Rzecz": 451500, "Odchylenie_Calk_PLN": 0, "Odchylenie_Cenowe_PLN": 0, "Odchylenie_Zuzycia_PLN": 0, "Nr_Kwartalu": 1}, {"Okres": "2026-Q1", "Zaklad": "Nowy Sącz", "ID_Produktu": "PRD-01", "ID_Materialu": "MAT-06", "Norma_Plan_JM": 1, "Zuzycie_Rzecz_JM": 1, "Cena_Rzecz_PLN": 96.96, "Produkcja_Rzecz_Szt": 2100, "Koszt_Jedn_Plan": 96, "Koszt_Jedn_Rzecz": 96.96, "Koszt_Calk_Plan": 201600, "Koszt_Calk_Rzecz": 203616, "Odchylenie_Calk_PLN": 2016, "Odchylenie_Cenowe_PLN": 2015.99999999999, "Odchylenie_Zuzycia_PLN": 0, "Nr_Kwartalu": 1}, {"Okres": "2026-Q1", "Zaklad": "Nowy Sącz", "ID_Produktu": "PRD-01", "ID_Materialu": "MAT-07", "Norma_Plan_JM": 1, "Zuzycie_Rzecz_JM": 1, "Cena_Rzecz_PLN": 98.8, "Produkcja_Rzecz_Szt": 2100, "Koszt_Jedn_Plan": 95, "Koszt_Jedn_Rzecz": 98.8, "Koszt_Calk_Plan": 199500, "Koszt_Calk_Rzecz": 207480, "Odchylenie_Calk_PLN": 7980, "Odchylenie_Cenowe_PLN": 7979.99999999999, "Odchylenie_Zuzycia_PLN": 0, "Nr_Kwartalu": 1}, {"Okres": "2026-Q1", "Zaklad": "Nowy Sącz", "ID_Produktu": "PRD-01", "ID_Materialu": "MAT-08", "Norma_Plan_JM": 8.5, "Zuzycie_Rzecz_JM": 8.67, "Cena_Rzecz_PLN": 4.2, "Produkcja_Rzecz_Szt": 2100, "Koszt_Jedn_Plan": 35.7, "Koszt_Jedn_Rzecz": 36.414, "Koszt_Calk_Plan": 74970, "Koszt_Calk_Rzecz": 76469.4, "Odchylenie_Calk_PLN": 1499.40000000001, "Odchylenie_Cenowe_PLN": 0, "Odchylenie_Zuzycia_PLN": 1499.4, "Nr_Kwartalu": 1}, {"Okres": "2026-Q2", "Zaklad": "Nowy Sącz", "ID_Produktu": "PRD-01", "ID_Materialu": "MAT-01", "Norma_Plan_JM": 4.2, "Zuzycie_Rzecz_JM": 4.37, "Cena_Rzecz_PLN": 30.21, "Produkcja_Rzecz_Szt": 2300, "Koszt_Jedn_Plan": 119.7, "Koszt_Jedn_Rzecz": 132.0177, "Koszt_Calk_Plan": 275310, "Koszt_Calk_Rzecz": 303640.71, "Odchylenie_Calk_PLN": 28330.71, "Odchylenie_Cenowe_PLN": 17187.21, "Odchylenie_Zuzycia_PLN": 11143.5, "Nr_Kwartalu": 2}, {"Okres": "2026-Q2", "Zaklad": "Nowy Sącz", "ID_Produktu": "PRD-01", "ID_Materialu": "MAT-02", "Norma_Plan_JM": 1, "Zuzycie_Rzecz_JM": 1.01, "Cena_Rzecz_PLN": 219.3, "Produkcja_Rzecz_Szt": 2300, "Koszt_Jedn_Plan": 215, "Koszt_Jedn_Rzecz": 221.493, "Koszt_Calk_Plan": 494500, "Koszt_Calk_Rzecz": 509433.9, "Odchylenie_Calk_PLN": 14933.9000000001, "Odchylenie_Cenowe_PLN": 9988.90000000003, "Odchylenie_Zuzycia_PLN": 4945, "Nr_Kwartalu": 2}, {"Okres": "2026-Q2", "Zaklad": "Nowy Sącz", "ID_Produktu": "PRD-01", "ID_Materialu": "MAT-06", "Norma_Plan_JM": 1, "Zuzycie_Rzecz_JM": 1, "Cena_Rzecz_PLN": 98.88, "Produkcja_Rzecz_Szt": 2300, "Koszt_Jedn_Plan": 96, "Koszt_Jedn_Rzecz": 98.88, "Koszt_Calk_Plan": 220800, "Koszt_Calk_Rzecz": 227424, "Odchylenie_Calk_PLN": 6624, "Odchylenie_Cenowe_PLN": 6623.99999999999, "Odchylenie_Zuzycia_PLN": 0, "Nr_Kwartalu": 2}, {"Okres": "2026-Q2", "Zaklad": "Nowy Sącz", "ID_Produktu": "PRD-01", "ID_Materialu": "MAT-07", "Norma_Plan_JM": 1, "Zuzycie_Rzecz_JM": 1, "Cena_Rzecz_PLN": 101.65, "Produkcja_Rzecz_Szt": 2300, "Koszt_Jedn_Plan": 95, "Koszt_Jedn_Rzecz": 101.65, "Koszt_Calk_Plan": 218500, "Koszt_Calk_Rzecz": 233795, "Odchylenie_Calk_PLN": 15295, "Odchylenie_Cenowe_PLN": 15295, "Odchylenie_Zuzycia_PLN": 0, "Nr_Kwartalu": 2}, {"Okres": "2026-Q2", "Zaklad": "Nowy Sącz", "ID_Produktu": "PRD-01", "ID_Materialu": "MAT-08", "Norma_Plan_JM": 8.5, "Zuzycie_Rzecz_JM": 8.67, "Cena_Rzecz_PLN": 4.2, "Produkcja_Rzecz_Szt": 2300, "Koszt_Jedn_Plan": 35.7, "Koszt_Jedn_Rzecz": 36.414, "Koszt_Calk_Plan": 82110, "Koszt_Calk_Rzecz": 83752.2, "Odchylenie_Calk_PLN": 1642.2, "Odchylenie_Cenowe_PLN": 0, "Odchylenie_Zuzycia_PLN": 1642.2, "Nr_Kwartalu": 2}, {"Okres": "2026-Q3", "Zaklad": "Nowy Sącz", "ID_Produktu": "PRD-01", "ID_Materialu": "MAT-01", "Norma_Plan_JM": 4.2, "Zuzycie_Rzecz_JM": 4.33, "Cena_Rzecz_PLN": 30.78, "Produkcja_Rzecz_Szt": 2250, "Koszt_Jedn_Plan": 119.7, "Koszt_Jedn_Rzecz": 133.2774, "Koszt_Calk_Plan": 269325, "Koszt_Calk_Rzecz": 299874.15, "Odchylenie_Calk_PLN": 30549.15, "Odchylenie_Cenowe_PLN": 22212.9, "Odchylenie_Zuzycia_PLN": 8336.24999999999, "Nr_Kwartalu": 3}, {"Okres": "2026-Q3", "Zaklad": "Nowy Sącz", "ID_Produktu": "PRD-01", "ID_Materialu": "MAT-02", "Norma_Plan_JM": 1, "Zuzycie_Rzecz_JM": 1.01, "Cena_Rzecz_PLN": 221.45, "Produkcja_Rzecz_Szt": 2250, "Koszt_Jedn_Plan": 215, "Koszt_Jedn_Rzecz": 223.6645, "Koszt_Calk_Plan": 483750, "Koszt_Calk_Rzecz": 503245.125, "Odchylenie_Calk_PLN": 19495.125, "Odchylenie_Cenowe_PLN": 14657.625, "Odchylenie_Zuzycia_PLN": 4837.5, "Nr_Kwartalu": 3}, {"Okres": "2026-Q3", "Zaklad": "Nowy Sącz", "ID_Produktu": "PRD-01", "ID_Materialu": "MAT-06", "Norma_Plan_JM": 1, "Zuzycie_Rzecz_JM": 1, "Cena_Rzecz_PLN": 98.88, "Produkcja_Rzecz_Szt": 2250, "Koszt_Jedn_Plan": 96, "Koszt_Jedn_Rzecz": 98.88, "Koszt_Calk_Plan": 216000, "Koszt_Calk_Rzecz": 222480, "Odchylenie_Calk_PLN": 6480, "Odchylenie_Cenowe_PLN": 6479.99999999999, "Odchylenie_Zuzycia_PLN": 0, "Nr_Kwartalu": 3}, {"Okres": "2026-Q3", "Zaklad": "Nowy Sącz", "ID_Produktu": "PRD-01", "ID_Materialu": "MAT-07", "Norma_Plan_JM": 1, "Zuzycie_Rzecz_JM": 1, "Cena_Rzecz_PLN": 103.55, "Produkcja_Rzecz_Szt": 2250, "Koszt_Jedn_Plan": 95, "Koszt_Jedn_Rzecz": 103.55, "Koszt_Calk_Plan": 213750, "Koszt_Calk_Rzecz": 232987.5, "Odchylenie_Calk_PLN": 19237.5, "Odchylenie_Cenowe_PLN": 19237.5, "Odchylenie_Zuzycia_PLN": 0, "Nr_Kwartalu": 3}, {"Okres": "2026-Q3", "Zaklad": "Nowy Sącz", "ID_Produktu": "PRD-01", "ID_Materialu": "MAT-08", "Norma_Plan_JM": 8.5, "Zuzycie_Rzecz_JM": 8.67, "Cena_Rzecz_PLN": 4.28, "Produkcja_Rzecz_Szt": 2250, "Koszt_Jedn_Plan": 35.7, "Koszt_Jedn_Rzecz": 37.1076, "Koszt_Calk_Plan": 80325, "Koszt_Calk_Rzecz": 83492.1, "Odchylenie_Calk_PLN": 3167.10000000001, "Odchylenie_Cenowe_PLN": 1560.6, "Odchylenie_Zuzycia_PLN": 1606.5, "Nr_Kwartalu": 3}, {"Okres": "2026-Q4", "Zaklad": "Nowy Sącz", "ID_Produktu": "PRD-01", "ID_Materialu": "MAT-01", "Norma_Plan_JM": 4.2, "Zuzycie_Rzecz_JM": 4.24, "Cena_Rzecz_PLN": 29.93, "Produkcja_Rzecz_Szt": 2150, "Koszt_Jedn_Plan": 119.7, "Koszt_Jedn_Rzecz": 126.9032, "Koszt_Calk_Plan": 257355, "Koszt_Calk_Rzecz": 272841.88, "Odchylenie_Calk_PLN": 15486.88, "Odchylenie_Cenowe_PLN": 13035.88, "Odchylenie_Zuzycia_PLN": 2451, "Nr_Kwartalu": 4}, {"Okres": "2026-Q4", "Zaklad": "Nowy Sącz", "ID_Produktu": "PRD-01", "ID_Materialu": "MAT-02", "Norma_Plan_JM": 1, "Zuzycie_Rzecz_JM": 1, "Cena_Rzecz_PLN": 219.3, "Produkcja_Rzecz_Szt": 2150, "Koszt_Jedn_Plan": 215, "Koszt_Jedn_Rzecz": 219.3, "Koszt_Calk_Plan": 462250, "Koszt_Calk_Rzecz": 471495, "Odchylenie_Calk_PLN": 9245, "Odchylenie_Cenowe_PLN": 9245.00000000002, "Odchylenie_Zuzycia_PLN": 0, "Nr_Kwartalu": 4}, {"Okres": "2026-Q4", "Zaklad": "Nowy Sącz", "ID_Produktu": "PRD-01", "ID_Materialu": "MAT-06", "Norma_Plan_JM": 1, "Zuzycie_Rzecz_JM": 1, "Cena_Rzecz_PLN": 97.92, "Produkcja_Rzecz_Szt": 2150, "Koszt_Jedn_Plan": 96, "Koszt_Jedn_Rzecz": 97.92, "Koszt_Calk_Plan": 206400, "Koszt_Calk_Rzecz": 210528, "Odchylenie_Calk_PLN": 4128, "Odchylenie_Cenowe_PLN": 4128, "Odchylenie_Zuzycia_PLN": 0, "Nr_Kwartalu": 4}, {"Okres": "2026-Q4", "Zaklad": "Nowy Sącz", "ID_Produktu": "PRD-01", "ID_Materialu": "MAT-07", "Norma_Plan_JM": 1, "Zuzycie_Rzecz_JM": 1, "Cena_Rzecz_PLN": 100.7, "Produkcja_Rzecz_Szt": 2150, "Koszt_Jedn_Plan": 95, "Koszt_Jedn_Rzecz": 100.7, "Koszt_Calk_Plan": 204250, "Koszt_Calk_Rzecz": 216505, "Odchylenie_Calk_PLN": 12255, "Odchylenie_Cenowe_PLN": 12255, "Odchylenie_Zuzycia_PLN": 0, "Nr_Kwartalu": 4}, {"Okres": "2026-Q4", "Zaklad": "Nowy Sącz", "ID_Produktu": "PRD-01", "ID_Materialu": "MAT-08", "Norma_Plan_JM": 8.5, "Zuzycie_Rzecz_JM": 8.67, "Cena_Rzecz_PLN": 4.24, "Produkcja_Rzecz_Szt": 2150, "Koszt_Jedn_Plan": 35.7, "Koszt_Jedn_Rzecz": 36.7608, "Koszt_Calk_Plan": 76755, "Koszt_Calk_Rzecz": 79035.72, "Odchylenie_Calk_PLN": 2280.72, "Odchylenie_Cenowe_PLN": 745.620000000001, "Odchylenie_Zuzycia_PLN": 1535.1, "Nr_Kwartalu": 4}, {"Okres": "2026-Q1", "Zaklad": "Nowy Sącz", "ID_Produktu": "PRD-02", "ID_Materialu": "MAT-05", "Norma_Plan_JM": 4.6, "Zuzycie_Rzecz_JM": 4.55, "Cena_Rzecz_PLN": 23.76, "Produkcja_Rzecz_Szt": 2400, "Koszt_Jedn_Plan": 110.4, "Koszt_Jedn_Rzecz": 108.108, "Koszt_Calk_Plan": 264960, "Koszt_Calk_Rzecz": 259459.2, "Odchylenie_Calk_PLN": -5500.79999999999, "Odchylenie_Cenowe_PLN": -2620.79999999998, "Odchylenie_Zuzycia_PLN": -2879.99999999999, "Nr_Kwartalu": 1}, {"Okres": "2026-Q1", "Zaklad": "Nowy Sącz", "ID_Produktu": "PRD-02", "ID_Materialu": "MAT-03", "Norma_Plan_JM": 1, "Zuzycie_Rzecz_JM": 1, "Cena_Rzecz_PLN": 316.2, "Produkcja_Rzecz_Szt": 2400, "Koszt_Jedn_Plan": 310, "Koszt_Jedn_Rzecz": 316.2, "Koszt_Calk_Plan": 744000, "Koszt_Calk_Rzecz": 758880, "Odchylenie_Calk_PLN": 14880, "Odchylenie_Cenowe_PLN": 14880, "Odchylenie_Zuzycia_PLN": 0, "Nr_Kwartalu": 1}, {"Okres": "2026-Q1", "Zaklad": "Nowy Sącz", "ID_Produktu": "PRD-02", "ID_Materialu": "MAT-06", "Norma_Plan_JM": 1, "Zuzycie_Rzecz_JM": 1, "Cena_Rzecz_PLN": 96.96, "Produkcja_Rzecz_Szt": 2400, "Koszt_Jedn_Plan": 96, "Koszt_Jedn_Rzecz": 96.96, "Koszt_Calk_Plan": 230400, "Koszt_Calk_Rzecz": 232704, "Odchylenie_Calk_PLN": 2303.99999999997, "Odchylenie_Cenowe_PLN": 2303.99999999998, "Odchylenie_Zuzycia_PLN": 0, "Nr_Kwartalu": 1}, {"Okres": "2026-Q1", "Zaklad": "Nowy Sącz", "ID_Produktu": "PRD-02", "ID_Materialu": "MAT-07", "Norma_Plan_JM": 1, "Zuzycie_Rzecz_JM": 1, "Cena_Rzecz_PLN": 98.8, "Produkcja_Rzecz_Szt": 2400, "Koszt_Jedn_Plan": 95, "Koszt_Jedn_Rzecz": 98.8, "Koszt_Calk_Plan": 228000, "Koszt_Calk_Rzecz": 237120, "Odchylenie_Calk_PLN": 9120, "Odchylenie_Cenowe_PLN": 9119.99999999999, "Odchylenie_Zuzycia_PLN": 0, "Nr_Kwartalu": 1}, {"Okres": "2026-Q1", "Zaklad": "Nowy Sącz", "ID_Produktu": "PRD-02", "ID_Materialu": "MAT-08", "Norma_Plan_JM": 9, "Zuzycie_Rzecz_JM": 9.18, "Cena_Rzecz_PLN": 4.2, "Produkcja_Rzecz_Szt": 2400, "Koszt_Jedn_Plan": 37.8, "Koszt_Jedn_Rzecz": 38.556, "Koszt_Calk_Plan": 90720, "Koszt_Calk_Rzecz": 92534.4, "Odchylenie_Calk_PLN": 1814.39999999998, "Odchylenie_Cenowe_PLN": 0, "Odchylenie_Zuzycia_PLN": 1814.4, "Nr_Kwartalu": 1}, {"Okres": "2026-Q2", "Zaklad": "Nowy Sącz", "ID_Produktu": "PRD-02", "ID_Materialu": "MAT-05", "Norma_Plan_JM": 4.6, "Zuzycie_Rzecz_JM": 4.55, "Cena_Rzecz_PLN": 23.52, "Produkcja_Rzecz_Szt": 2600, "Koszt_Jedn_Plan": 110.4, "Koszt_Jedn_Rzecz": 107.016, "Koszt_Calk_Plan": 287040, "Koszt_Calk_Rzecz": 278241.6, "Odchylenie_Calk_PLN": -8798.40000000002, "Odchylenie_Cenowe_PLN": -5678.40000000001, "Odchylenie_Zuzycia_PLN": -3119.99999999999, "Nr_Kwartalu": 2}, {"Okres": "2026-Q2", "Zaklad": "Nowy Sącz", "ID_Produktu": "PRD-02", "ID_Materialu": "MAT-03", "Norma_Plan_JM": 1, "Zuzycie_Rzecz_JM": 1.01, "Cena_Rzecz_PLN": 322.4, "Produkcja_Rzecz_Szt": 2600, "Koszt_Jedn_Plan": 310, "Koszt_Jedn_Rzecz": 325.624, "Koszt_Calk_Plan": 806000, "Koszt_Calk_Rzecz": 846622.4, "Odchylenie_Calk_PLN": 40622.3999999999, "Odchylenie_Cenowe_PLN": 32562.3999999999, "Odchylenie_Zuzycia_PLN": 8060.00000000001, "Nr_Kwartalu": 2}, {"Okres": "2026-Q2", "Zaklad": "Nowy Sącz", "ID_Produktu": "PRD-02", "ID_Materialu": "MAT-06", "Norma_Plan_JM": 1, "Zuzycie_Rzecz_JM": 1, "Cena_Rzecz_PLN": 98.88, "Produkcja_Rzecz_Szt": 2600, "Koszt_Jedn_Plan": 96, "Koszt_Jedn_Rzecz": 98.88, "Koszt_Calk_Plan": 249600, "Koszt_Calk_Rzecz": 257088, "Odchylenie_Calk_PLN": 7488, "Odchylenie_Cenowe_PLN": 7487.99999999999, "Odchylenie_Zuzycia_PLN": 0, "Nr_Kwartalu": 2}, {"Okres": "2026-Q2", "Zaklad": "Nowy Sącz", "ID_Produktu": "PRD-02", "ID_Materialu": "MAT-07", "Norma_Plan_JM": 1, "Zuzycie_Rzecz_JM": 1, "Cena_Rzecz_PLN": 101.65, "Produkcja_Rzecz_Szt": 2600, "Koszt_Jedn_Plan": 95, "Koszt_Jedn_Rzecz": 101.65, "Koszt_Calk_Plan": 247000, "Koszt_Calk_Rzecz": 264290, "Odchylenie_Calk_PLN": 17290, "Odchylenie_Cenowe_PLN": 17290, "Odchylenie_Zuzycia_PLN": 0, "Nr_Kwartalu": 2}, {"Okres": "2026-Q2", "Zaklad": "Nowy Sącz", "ID_Produktu": "PRD-02", "ID_Materialu": "MAT-08", "Norma_Plan_JM": 9, "Zuzycie_Rzecz_JM": 9.18, "Cena_Rzecz_PLN": 4.2, "Produkcja_Rzecz_Szt": 2600, "Koszt_Jedn_Plan": 37.8, "Koszt_Jedn_Rzecz": 38.556, "Koszt_Calk_Plan": 98280, "Koszt_Calk_Rzecz": 100245.6, "Odchylenie_Calk_PLN": 1965.59999999998, "Odchylenie_Cenowe_PLN": 0, "Odchylenie_Zuzycia_PLN": 1965.6, "Nr_Kwartalu": 2}, {"Okres": "2026-Q3", "Zaklad": "Nowy Sącz", "ID_Produktu": "PRD-02", "ID_Materialu": "MAT-05", "Norma_Plan_JM": 4.6, "Zuzycie_Rzecz_JM": 4.55, "Cena_Rzecz_PLN": 23.52, "Produkcja_Rzecz_Szt": 2650, "Koszt_Jedn_Plan": 110.4, "Koszt_Jedn_Rzecz": 107.016, "Koszt_Calk_Plan": 292560, "Koszt_Calk_Rzecz": 283592.4, "Odchylenie_Calk_PLN": -8967.60000000003, "Odchylenie_Cenowe_PLN": -5787.6, "Odchylenie_Zuzycia_PLN": -3179.99999999999, "Nr_Kwartalu": 3}, {"Okres": "2026-Q3", "Zaklad": "Nowy Sącz", "ID_Produktu": "PRD-02", "ID_Materialu": "MAT-03", "Norma_Plan_JM": 1, "Zuzycie_Rzecz_JM": 1.01, "Cena_Rzecz_PLN": 325.5, "Produkcja_Rzecz_Szt": 2650, "Koszt_Jedn_Plan": 310, "Koszt_Jedn_Rzecz": 328.755, "Koszt_Calk_Plan": 821500, "Koszt_Calk_Rzecz": 871200.75, "Odchylenie_Calk_PLN": 49700.75, "Odchylenie_Cenowe_PLN": 41485.75, "Odchylenie_Zuzycia_PLN": 8215.00000000001, "Nr_Kwartalu": 3}, {"Okres": "2026-Q3", "Zaklad": "Nowy Sącz", "ID_Produktu": "PRD-02", "ID_Materialu": "MAT-06", "Norma_Plan_JM": 1, "Zuzycie_Rzecz_JM": 1, "Cena_Rzecz_PLN": 98.88, "Produkcja_Rzecz_Szt": 2650, "Koszt_Jedn_Plan": 96, "Koszt_Jedn_Rzecz": 98.88, "Koszt_Calk_Plan": 254400, "Koszt_Calk_Rzecz": 262032, "Odchylenie_Calk_PLN": 7632, "Odchylenie_Cenowe_PLN": 7631.99999999999, "Odchylenie_Zuzycia_PLN": 0, "Nr_Kwartalu": 3}, {"Okres": "2026-Q3", "Zaklad": "Nowy Sącz", "ID_Produktu": "PRD-02", "ID_Materialu": "MAT-07", "Norma_Plan_JM": 1, "Zuzycie_Rzecz_JM": 1, "Cena_Rzecz_PLN": 103.55, "Produkcja_Rzecz_Szt": 2650, "Koszt_Jedn_Plan": 95, "Koszt_Jedn_Rzecz": 103.55, "Koszt_Calk_Plan": 251750, "Koszt_Calk_Rzecz": 274407.5, "Odchylenie_Calk_PLN": 22657.5, "Odchylenie_Cenowe_PLN": 22657.5, "Odchylenie_Zuzycia_PLN": 0, "Nr_Kwartalu": 3}, {"Okres": "2026-Q3", "Zaklad": "Nowy Sącz", "ID_Produktu": "PRD-02", "ID_Materialu": "MAT-08", "Norma_Plan_JM": 9, "Zuzycie_Rzecz_JM": 9.18, "Cena_Rzecz_PLN": 4.28, "Produkcja_Rzecz_Szt": 2650, "Koszt_Jedn_Plan": 37.8, "Koszt_Jedn_Rzecz": 39.2904, "Koszt_Calk_Plan": 100170, "Koszt_Calk_Rzecz": 104119.56, "Odchylenie_Calk_PLN": 3949.55999999998, "Odchylenie_Cenowe_PLN": 1946.16, "Odchylenie_Zuzycia_PLN": 2003.4, "Nr_Kwartalu": 3}, {"Okres": "2026-Q4", "Zaklad": "Nowy Sącz", "ID_Produktu": "PRD-02", "ID_Materialu": "MAT-05", "Norma_Plan_JM": 4.6, "Zuzycie_Rzecz_JM": 4.55, "Cena_Rzecz_PLN": 23.28, "Produkcja_Rzecz_Szt": 2450, "Koszt_Jedn_Plan": 110.4, "Koszt_Jedn_Rzecz": 105.924, "Koszt_Calk_Plan": 270480, "Koszt_Calk_Rzecz": 259513.8, "Odchylenie_Calk_PLN": -10966.2, "Odchylenie_Cenowe_PLN": -8026.19999999999, "Odchylenie_Zuzycia_PLN": -2939.99999999999, "Nr_Kwartalu": 4}, {"Okres": "2026-Q4", "Zaklad": "Nowy Sącz", "ID_Produktu": "PRD-02", "ID_Materialu": "MAT-03", "Norma_Plan_JM": 1, "Zuzycie_Rzecz_JM": 1, "Cena_Rzecz_PLN": 322.4, "Produkcja_Rzecz_Szt": 2450, "Koszt_Jedn_Plan": 310, "Koszt_Jedn_Rzecz": 322.4, "Koszt_Calk_Plan": 759500, "Koszt_Calk_Rzecz": 789880, "Odchylenie_Calk_PLN": 30380, "Odchylenie_Cenowe_PLN": 30379.9999999999, "Odchylenie_Zuzycia_PLN": 0, "Nr_Kwartalu": 4}, {"Okres": "2026-Q4", "Zaklad": "Nowy Sącz", "ID_Produktu": "PRD-02", "ID_Materialu": "MAT-06", "Norma_Plan_JM": 1, "Zuzycie_Rzecz_JM": 1, "Cena_Rzecz_PLN": 97.92, "Produkcja_Rzecz_Szt": 2450, "Koszt_Jedn_Plan": 96, "Koszt_Jedn_Rzecz": 97.92, "Koszt_Calk_Plan": 235200, "Koszt_Calk_Rzecz": 239904, "Odchylenie_Calk_PLN": 4704, "Odchylenie_Cenowe_PLN": 4704, "Odchylenie_Zuzycia_PLN": 0, "Nr_Kwartalu": 4}, {"Okres": "2026-Q4", "Zaklad": "Nowy Sącz", "ID_Produktu": "PRD-02", "ID_Materialu": "MAT-07", "Norma_Plan_JM": 1, "Zuzycie_Rzecz_JM": 1, "Cena_Rzecz_PLN": 100.7, "Produkcja_Rzecz_Szt": 2450, "Koszt_Jedn_Plan": 95, "Koszt_Jedn_Rzecz": 100.7, "Koszt_Calk_Plan": 232750, "Koszt_Calk_Rzecz": 246715, "Odchylenie_Calk_PLN": 13965, "Odchylenie_Cenowe_PLN": 13965, "Odchylenie_Zuzycia_PLN": 0, "Nr_Kwartalu": 4}, {"Okres": "2026-Q4", "Zaklad": "Nowy Sącz", "ID_Produktu": "PRD-02", "ID_Materialu": "MAT-08", "Norma_Plan_JM": 9, "Zuzycie_Rzecz_JM": 9.18, "Cena_Rzecz_PLN": 4.24, "Produkcja_Rzecz_Szt": 2450, "Koszt_Jedn_Plan": 37.8, "Koszt_Jedn_Rzecz": 38.9232, "Koszt_Calk_Plan": 92610, "Koszt_Calk_Rzecz": 95361.84, "Odchylenie_Calk_PLN": 2751.83999999998, "Odchylenie_Cenowe_PLN": 899.640000000001, "Odchylenie_Zuzycia_PLN": 1852.2, "Nr_Kwartalu": 4}, {"Okres": "2026-Q1", "Zaklad": "Nowy Sącz", "ID_Produktu": "PRD-03", "ID_Materialu": "MAT-01", "Norma_Plan_JM": 4.8, "Zuzycie_Rzecz_JM": 4.94, "Cena_Rzecz_PLN": 29.07, "Produkcja_Rzecz_Szt": 1400, "Koszt_Jedn_Plan": 136.8, "Koszt_Jedn_Rzecz": 143.6058, "Koszt_Calk_Plan": 191520, "Koszt_Calk_Rzecz": 201048.12, "Odchylenie_Calk_PLN": 9528.12000000005, "Odchylenie_Cenowe_PLN": 3942.12, "Odchylenie_Zuzycia_PLN": 5586.00000000002, "Nr_Kwartalu": 1}, {"Okres": "2026-Q1", "Zaklad": "Nowy Sącz", "ID_Produktu": "PRD-03", "ID_Materialu": "MAT-04", "Norma_Plan_JM": 1, "Zuzycie_Rzecz_JM": 1, "Cena_Rzecz_PLN": 473.8, "Produkcja_Rzecz_Szt": 1400, "Koszt_Jedn_Plan": 460, "Koszt_Jedn_Rzecz": 473.8, "Koszt_Calk_Plan": 644000, "Koszt_Calk_Rzecz": 663320, "Odchylenie_Calk_PLN": 19320, "Odchylenie_Cenowe_PLN": 19320, "Odchylenie_Zuzycia_PLN": 0, "Nr_Kwartalu": 1}, {"Okres": "2026-Q1", "Zaklad": "Nowy Sącz", "ID_Produktu": "PRD-03", "ID_Materialu": "MAT-06", "Norma_Plan_JM": 1.25, "Zuzycie_Rzecz_JM": 1.25, "Cena_Rzecz_PLN": 96.96, "Produkcja_Rzecz_Szt": 1400, "Koszt_Jedn_Plan": 120, "Koszt_Jedn_Rzecz": 121.2, "Koszt_Calk_Plan": 168000, "Koszt_Calk_Rzecz": 169680, "Odchylenie_Calk_PLN": 1679.99999999997, "Odchylenie_Cenowe_PLN": 1679.99999999999, "Odchylenie_Zuzycia_PLN": 0, "Nr_Kwartalu": 1}, {"Okres": "2026-Q1", "Zaklad": "Nowy Sącz", "ID_Produktu": "PRD-03", "ID_Materialu": "MAT-07", "Norma_Plan_JM": 1.1, "Zuzycie_Rzecz_JM": 1.1, "Cena_Rzecz_PLN": 98.8, "Produkcja_Rzecz_Szt": 1400, "Koszt_Jedn_Plan": 104.5, "Koszt_Jedn_Rzecz": 108.68, "Koszt_Calk_Plan": 146300, "Koszt_Calk_Rzecz": 152152, "Odchylenie_Calk_PLN": 5851.99999999997, "Odchylenie_Cenowe_PLN": 5852, "Odchylenie_Zuzycia_PLN": 0, "Nr_Kwartalu": 1}, {"Okres": "2026-Q1", "Zaklad": "Nowy Sącz", "ID_Produktu": "PRD-03", "ID_Materialu": "MAT-09", "Norma_Plan_JM": 1, "Zuzycie_Rzecz_JM": 1.02, "Cena_Rzecz_PLN": 18.68, "Produkcja_Rzecz_Szt": 1400, "Koszt_Jedn_Plan": 18.5, "Koszt_Jedn_Rzecz": 19.0536, "Koszt_Calk_Plan": 25900, "Koszt_Calk_Rzecz": 26675.04, "Odchylenie_Calk_PLN": 775.040000000001, "Odchylenie_Cenowe_PLN": 257.04, "Odchylenie_Zuzycia_PLN": 518, "Nr_Kwartalu": 1}, {"Okres": "2026-Q2", "Zaklad": "Nowy Sącz", "ID_Produktu": "PRD-03", "ID_Materialu": "MAT-01", "Norma_Plan_JM": 4.8, "Zuzycie_Rzecz_JM": 4.99, "Cena_Rzecz_PLN": 30.21, "Produkcja_Rzecz_Szt": 1550, "Koszt_Jedn_Plan": 136.8, "Koszt_Jedn_Rzecz": 150.7479, "Koszt_Calk_Plan": 212040, "Koszt_Calk_Rzecz": 233659.245, "Odchylenie_Calk_PLN": 21619.2450000001, "Odchylenie_Cenowe_PLN": 13225.995, "Odchylenie_Zuzycia_PLN": 8393.25000000002, "Nr_Kwartalu": 2}, {"Okres": "2026-Q2", "Zaklad": "Nowy Sącz", "ID_Produktu": "PRD-03", "ID_Materialu": "MAT-04", "Norma_Plan_JM": 1, "Zuzycie_Rzecz_JM": 1.01, "Cena_Rzecz_PLN": 483, "Produkcja_Rzecz_Szt": 1550, "Koszt_Jedn_Plan": 460, "Koszt_Jedn_Rzecz": 487.83, "Koszt_Calk_Plan": 713000, "Koszt_Calk_Rzecz": 756136.5, "Odchylenie_Calk_PLN": 43136.5, "Odchylenie_Cenowe_PLN": 36006.5, "Odchylenie_Zuzycia_PLN": 7130.00000000001, "Nr_Kwartalu": 2}, {"Okres": "2026-Q2", "Zaklad": "Nowy Sącz", "ID_Produktu": "PRD-03", "ID_Materialu": "MAT-06", "Norma_Plan_JM": 1.25, "Zuzycie_Rzecz_JM": 1.25, "Cena_Rzecz_PLN": 98.88, "Produkcja_Rzecz_Szt": 1550, "Koszt_Jedn_Plan": 120, "Koszt_Jedn_Rzecz": 123.6, "Koszt_Calk_Plan": 186000, "Koszt_Calk_Rzecz": 191580, "Odchylenie_Calk_PLN": 5580, "Odchylenie_Cenowe_PLN": 5579.99999999999, "Odchylenie_Zuzycia_PLN": 0, "Nr_Kwartalu": 2}, {"Okres": "2026-Q2", "Zaklad": "Nowy Sącz", "ID_Produktu": "PRD-03", "ID_Materialu": "MAT-07", "Norma_Plan_JM": 1.1, "Zuzycie_Rzecz_JM": 1.1, "Cena_Rzecz_PLN": 101.65, "Produkcja_Rzecz_Szt": 1550, "Koszt_Jedn_Plan": 104.5, "Koszt_Jedn_Rzecz": 111.815, "Koszt_Calk_Plan": 161975, "Koszt_Calk_Rzecz": 173313.25, "Odchylenie_Calk_PLN": 11338.25, "Odchylenie_Cenowe_PLN": 11338.25, "Odchylenie_Zuzycia_PLN": 0, "Nr_Kwartalu": 2}, {"Okres": "2026-Q2", "Zaklad": "Nowy Sącz", "ID_Produktu": "PRD-03", "ID_Materialu": "MAT-09", "Norma_Plan_JM": 1, "Zuzycie_Rzecz_JM": 1.02, "Cena_Rzecz_PLN": 18.87, "Produkcja_Rzecz_Szt": 1550, "Koszt_Jedn_Plan": 18.5, "Koszt_Jedn_Rzecz": 19.2474, "Koszt_Calk_Plan": 28675, "Koszt_Calk_Rzecz": 29833.47, "Odchylenie_Calk_PLN": 1158.47, "Odchylenie_Cenowe_PLN": 584.970000000002, "Odchylenie_Zuzycia_PLN": 573.5, "Nr_Kwartalu": 2}, {"Okres": "2026-Q3", "Zaklad": "Nowy Sącz", "ID_Produktu": "PRD-03", "ID_Materialu": "MAT-01", "Norma_Plan_JM": 4.8, "Zuzycie_Rzecz_JM": 4.94, "Cena_Rzecz_PLN": 30.78, "Produkcja_Rzecz_Szt": 1600, "Koszt_Jedn_Plan": 136.8, "Koszt_Jedn_Rzecz": 152.0532, "Koszt_Calk_Plan": 218880, "Koszt_Calk_Rzecz": 243285.12, "Odchylenie_Calk_PLN": 24405.12, "Odchylenie_Cenowe_PLN": 18021.12, "Odchylenie_Zuzycia_PLN": 6384.00000000003, "Nr_Kwartalu": 3}, {"Okres": "2026-Q3", "Zaklad": "Nowy Sącz", "ID_Produktu": "PRD-03", "ID_Materialu": "MAT-04", "Norma_Plan_JM": 1, "Zuzycie_Rzecz_JM": 1.01, "Cena_Rzecz_PLN": 487.6, "Produkcja_Rzecz_Szt": 1600, "Koszt_Jedn_Plan": 460, "Koszt_Jedn_Rzecz": 492.476, "Koszt_Calk_Plan": 736000, "Koszt_Calk_Rzecz": 787961.6, "Odchylenie_Calk_PLN": 51961.6, "Odchylenie_Cenowe_PLN": 44601.6, "Odchylenie_Zuzycia_PLN": 7360.00000000001, "Nr_Kwartalu": 3}, {"Okres": "2026-Q3", "Zaklad": "Nowy Sącz", "ID_Produktu": "PRD-03", "ID_Materialu": "MAT-06", "Norma_Plan_JM": 1.25, "Zuzycie_Rzecz_JM": 1.25, "Cena_Rzecz_PLN": 98.88, "Produkcja_Rzecz_Szt": 1600, "Koszt_Jedn_Plan": 120, "Koszt_Jedn_Rzecz": 123.6, "Koszt_Calk_Plan": 192000, "Koszt_Calk_Rzecz": 197760, "Odchylenie_Calk_PLN": 5760, "Odchylenie_Cenowe_PLN": 5759.99999999999, "Odchylenie_Zuzycia_PLN": 0, "Nr_Kwartalu": 3}, {"Okres": "2026-Q3", "Zaklad": "Nowy Sącz", "ID_Produktu": "PRD-03", "ID_Materialu": "MAT-07", "Norma_Plan_JM": 1.1, "Zuzycie_Rzecz_JM": 1.1, "Cena_Rzecz_PLN": 103.55, "Produkcja_Rzecz_Szt": 1600, "Koszt_Jedn_Plan": 104.5, "Koszt_Jedn_Rzecz": 113.905, "Koszt_Calk_Plan": 167200, "Koszt_Calk_Rzecz": 182248, "Odchylenie_Calk_PLN": 15048, "Odchylenie_Cenowe_PLN": 15048, "Odchylenie_Zuzycia_PLN": 0, "Nr_Kwartalu": 3}, {"Okres": "2026-Q3", "Zaklad": "Nowy Sącz", "ID_Produktu": "PRD-03", "ID_Materialu": "MAT-09", "Norma_Plan_JM": 1, "Zuzycie_Rzecz_JM": 1.02, "Cena_Rzecz_PLN": 18.87, "Produkcja_Rzecz_Szt": 1600, "Koszt_Jedn_Plan": 18.5, "Koszt_Jedn_Rzecz": 19.2474, "Koszt_Calk_Plan": 29600, "Koszt_Calk_Rzecz": 30795.84, "Odchylenie_Calk_PLN": 1195.84, "Odchylenie_Cenowe_PLN": 603.840000000002, "Odchylenie_Zuzycia_PLN": 592.000000000001, "Nr_Kwartalu": 3}, {"Okres": "2026-Q4", "Zaklad": "Nowy Sącz", "ID_Produktu": "PRD-03", "ID_Materialu": "MAT-01", "Norma_Plan_JM": 4.8, "Zuzycie_Rzecz_JM": 4.85, "Cena_Rzecz_PLN": 29.93, "Produkcja_Rzecz_Szt": 1500, "Koszt_Jedn_Plan": 136.8, "Koszt_Jedn_Rzecz": 145.1605, "Koszt_Calk_Plan": 205200, "Koszt_Calk_Rzecz": 217740.75, "Odchylenie_Calk_PLN": 12540.75, "Odchylenie_Cenowe_PLN": 10403.25, "Odchylenie_Zuzycia_PLN": 2137.49999999999, "Nr_Kwartalu": 4}, {"Okres": "2026-Q4", "Zaklad": "Nowy Sącz", "ID_Produktu": "PRD-03", "ID_Materialu": "MAT-04", "Norma_Plan_JM": 1, "Zuzycie_Rzecz_JM": 1, "Cena_Rzecz_PLN": 478.4, "Produkcja_Rzecz_Szt": 1500, "Koszt_Jedn_Plan": 460, "Koszt_Jedn_Rzecz": 478.4, "Koszt_Calk_Plan": 690000, "Koszt_Calk_Rzecz": 717600, "Odchylenie_Calk_PLN": 27600, "Odchylenie_Cenowe_PLN": 27600, "Odchylenie_Zuzycia_PLN": 0, "Nr_Kwartalu": 4}, {"Okres": "2026-Q4", "Zaklad": "Nowy Sącz", "ID_Produktu": "PRD-03", "ID_Materialu": "MAT-06", "Norma_Plan_JM": 1.25, "Zuzycie_Rzecz_JM": 1.25, "Cena_Rzecz_PLN": 97.92, "Produkcja_Rzecz_Szt": 1500, "Koszt_Jedn_Plan": 120, "Koszt_Jedn_Rzecz": 122.4, "Koszt_Calk_Plan": 180000, "Koszt_Calk_Rzecz": 183600, "Odchylenie_Calk_PLN": 3600, "Odchylenie_Cenowe_PLN": 3600, "Odchylenie_Zuzycia_PLN": 0, "Nr_Kwartalu": 4}, {"Okres": "2026-Q4", "Zaklad": "Nowy Sącz", "ID_Produktu": "PRD-03", "ID_Materialu": "MAT-07", "Norma_Plan_JM": 1.1, "Zuzycie_Rzecz_JM": 1.1, "Cena_Rzecz_PLN": 100.7, "Produkcja_Rzecz_Szt": 1500, "Koszt_Jedn_Plan": 104.5, "Koszt_Jedn_Rzecz": 110.77, "Koszt_Calk_Plan": 156750, "Koszt_Calk_Rzecz": 166155, "Odchylenie_Calk_PLN": 9405, "Odchylenie_Cenowe_PLN": 9405.00000000001, "Odchylenie_Zuzycia_PLN": 0, "Nr_Kwartalu": 4}, {"Okres": "2026-Q4", "Zaklad": "Nowy Sącz", "ID_Produktu": "PRD-03", "ID_Materialu": "MAT-09", "Norma_Plan_JM": 1, "Zuzycie_Rzecz_JM": 1.02, "Cena_Rzecz_PLN": 18.5, "Produkcja_Rzecz_Szt": 1500, "Koszt_Jedn_Plan": 18.5, "Koszt_Jedn_Rzecz": 18.87, "Koszt_Calk_Plan": 27750, "Koszt_Calk_Rzecz": 28305, "Odchylenie_Calk_PLN": 555, "Odchylenie_Cenowe_PLN": 0, "Odchylenie_Zuzycia_PLN": 555, "Nr_Kwartalu": 4}, {"Okres": "2026-Q1", "Zaklad": "Nowy Sącz", "ID_Produktu": "PRD-04", "ID_Materialu": "MAT-01", "Norma_Plan_JM": 2.9, "Zuzycie_Rzecz_JM": 2.99, "Cena_Rzecz_PLN": 29.07, "Produkcja_Rzecz_Szt": 1200, "Koszt_Jedn_Plan": 82.65, "Koszt_Jedn_Rzecz": 86.9193, "Koszt_Calk_Plan": 99180, "Koszt_Calk_Rzecz": 104303.16, "Odchylenie_Calk_PLN": 5123.16000000002, "Odchylenie_Cenowe_PLN": 2045.16, "Odchylenie_Zuzycia_PLN": 3078.00000000001, "Nr_Kwartalu": 1}, {"Okres": "2026-Q1", "Zaklad": "Nowy Sącz", "ID_Produktu": "PRD-04", "ID_Materialu": "MAT-02", "Norma_Plan_JM": 0.7, "Zuzycie_Rzecz_JM": 0.7, "Cena_Rzecz_PLN": 215, "Produkcja_Rzecz_Szt": 1200, "Koszt_Jedn_Plan": 150.5, "Koszt_Jedn_Rzecz": 150.5, "Koszt_Calk_Plan": 180600, "Koszt_Calk_Rzecz": 180600, "Odchylenie_Calk_PLN": 0, "Odchylenie_Cenowe_PLN": 0, "Odchylenie_Zuzycia_PLN": 0, "Nr_Kwartalu": 1}, {"Okres": "2026-Q1", "Zaklad": "Nowy Sącz", "ID_Produktu": "PRD-04", "ID_Materialu": "MAT-07", "Norma_Plan_JM": 0.8, "Zuzycie_Rzecz_JM": 0.8, "Cena_Rzecz_PLN": 98.8, "Produkcja_Rzecz_Szt": 1200, "Koszt_Jedn_Plan": 76, "Koszt_Jedn_Rzecz": 79.04, "Koszt_Calk_Plan": 91200, "Koszt_Calk_Rzecz": 94848, "Odchylenie_Calk_PLN": 3648.00000000001, "Odchylenie_Cenowe_PLN": 3648, "Odchylenie_Zuzycia_PLN": 0, "Nr_Kwartalu": 1}, {"Okres": "2026-Q1", "Zaklad": "Nowy Sącz", "ID_Produktu": "PRD-04", "ID_Materialu": "MAT-09", "Norma_Plan_JM": 0.8, "Zuzycie_Rzecz_JM": 0.82, "Cena_Rzecz_PLN": 18.68, "Produkcja_Rzecz_Szt": 1200, "Koszt_Jedn_Plan": 14.8, "Koszt_Jedn_Rzecz": 15.3176, "Koszt_Calk_Plan": 17760, "Koszt_Calk_Rzecz": 18381.12, "Odchylenie_Calk_PLN": 621.119999999999, "Odchylenie_Cenowe_PLN": 177.12, "Odchylenie_Zuzycia_PLN": 443.999999999998, "Nr_Kwartalu": 1}, {"Okres": "2026-Q2", "Zaklad": "Nowy Sącz", "ID_Produktu": "PRD-04", "ID_Materialu": "MAT-01", "Norma_Plan_JM": 2.9, "Zuzycie_Rzecz_JM": 3.02, "Cena_Rzecz_PLN": 30.21, "Produkcja_Rzecz_Szt": 1300, "Koszt_Jedn_Plan": 82.65, "Koszt_Jedn_Rzecz": 91.2342, "Koszt_Calk_Plan": 107445, "Koszt_Calk_Rzecz": 118604.46, "Odchylenie_Calk_PLN": 11159.46, "Odchylenie_Cenowe_PLN": 6713.46, "Odchylenie_Zuzycia_PLN": 4446, "Nr_Kwartalu": 2}, {"Okres": "2026-Q2", "Zaklad": "Nowy Sącz", "ID_Produktu": "PRD-04", "ID_Materialu": "MAT-02", "Norma_Plan_JM": 0.7, "Zuzycie_Rzecz_JM": 0.71, "Cena_Rzecz_PLN": 219.3, "Produkcja_Rzecz_Szt": 1300, "Koszt_Jedn_Plan": 150.5, "Koszt_Jedn_Rzecz": 155.703, "Koszt_Calk_Plan": 195650, "Koszt_Calk_Rzecz": 202413.9, "Odchylenie_Calk_PLN": 6763.89999999999, "Odchylenie_Cenowe_PLN": 3968.90000000001, "Odchylenie_Zuzycia_PLN": 2795, "Nr_Kwartalu": 2}, {"Okres": "2026-Q2", "Zaklad": "Nowy Sącz", "ID_Produktu": "PRD-04", "ID_Materialu": "MAT-07", "Norma_Plan_JM": 0.8, "Zuzycie_Rzecz_JM": 0.8, "Cena_Rzecz_PLN": 101.65, "Produkcja_Rzecz_Szt": 1300, "Koszt_Jedn_Plan": 76, "Koszt_Jedn_Rzecz": 81.32, "Koszt_Calk_Plan": 98800, "Koszt_Calk_Rzecz": 105716, "Odchylenie_Calk_PLN": 6916.00000000001, "Odchylenie_Cenowe_PLN": 6916.00000000001, "Odchylenie_Zuzycia_PLN": 0, "Nr_Kwartalu": 2}, {"Okres": "2026-Q2", "Zaklad": "Nowy Sącz", "ID_Produktu": "PRD-04", "ID_Materialu": "MAT-09", "Norma_Plan_JM": 0.8, "Zuzycie_Rzecz_JM": 0.82, "Cena_Rzecz_PLN": 18.87, "Produkcja_Rzecz_Szt": 1300, "Koszt_Jedn_Plan": 14.8, "Koszt_Jedn_Rzecz": 15.4734, "Koszt_Calk_Plan": 19240, "Koszt_Calk_Rzecz": 20115.42, "Odchylenie_Calk_PLN": 875.419999999998, "Odchylenie_Cenowe_PLN": 394.420000000001, "Odchylenie_Zuzycia_PLN": 480.999999999998, "Nr_Kwartalu": 2}, {"Okres": "2026-Q3", "Zaklad": "Nowy Sącz", "ID_Produktu": "PRD-04", "ID_Materialu": "MAT-01", "Norma_Plan_JM": 2.9, "Zuzycie_Rzecz_JM": 2.99, "Cena_Rzecz_PLN": 30.78, "Produkcja_Rzecz_Szt": 1350, "Koszt_Jedn_Plan": 82.65, "Koszt_Jedn_Rzecz": 92.0322, "Koszt_Calk_Plan": 111577.5, "Koszt_Calk_Rzecz": 124243.47, "Odchylenie_Calk_PLN": 12665.97, "Odchylenie_Cenowe_PLN": 9203.22, "Odchylenie_Zuzycia_PLN": 3462.75000000001, "Nr_Kwartalu": 3}, {"Okres": "2026-Q3", "Zaklad": "Nowy Sącz", "ID_Produktu": "PRD-04", "ID_Materialu": "MAT-02", "Norma_Plan_JM": 0.7, "Zuzycie_Rzecz_JM": 0.71, "Cena_Rzecz_PLN": 221.45, "Produkcja_Rzecz_Szt": 1350, "Koszt_Jedn_Plan": 150.5, "Koszt_Jedn_Rzecz": 157.2295, "Koszt_Calk_Plan": 203175, "Koszt_Calk_Rzecz": 212259.825, "Odchylenie_Calk_PLN": 9084.82499999995, "Odchylenie_Cenowe_PLN": 6182.32499999999, "Odchylenie_Zuzycia_PLN": 2902.5, "Nr_Kwartalu": 3}, {"Okres": "2026-Q3", "Zaklad": "Nowy Sącz", "ID_Produktu": "PRD-04", "ID_Materialu": "MAT-07", "Norma_Plan_JM": 0.8, "Zuzycie_Rzecz_JM": 0.8, "Cena_Rzecz_PLN": 103.55, "Produkcja_Rzecz_Szt": 1350, "Koszt_Jedn_Plan": 76, "Koszt_Jedn_Rzecz": 82.84, "Koszt_Calk_Plan": 102600, "Koszt_Calk_Rzecz": 111834, "Odchylenie_Calk_PLN": 9234, "Odchylenie_Cenowe_PLN": 9234, "Odchylenie_Zuzycia_PLN": 0, "Nr_Kwartalu": 3}, {"Okres": "2026-Q3", "Zaklad": "Nowy Sącz", "ID_Produktu": "PRD-04", "ID_Materialu": "MAT-09", "Norma_Plan_JM": 0.8, "Zuzycie_Rzecz_JM": 0.82, "Cena_Rzecz_PLN": 18.87, "Produkcja_Rzecz_Szt": 1350, "Koszt_Jedn_Plan": 14.8, "Koszt_Jedn_Rzecz": 15.4734, "Koszt_Calk_Plan": 19980, "Koszt_Calk_Rzecz": 20889.09, "Odchylenie_Calk_PLN": 909.09, "Odchylenie_Cenowe_PLN": 409.590000000001, "Odchylenie_Zuzycia_PLN": 499.499999999998, "Nr_Kwartalu": 3}, {"Okres": "2026-Q4", "Zaklad": "Nowy Sącz", "ID_Produktu": "PRD-04", "ID_Materialu": "MAT-01", "Norma_Plan_JM": 2.9, "Zuzycie_Rzecz_JM": 2.93, "Cena_Rzecz_PLN": 29.93, "Produkcja_Rzecz_Szt": 1250, "Koszt_Jedn_Plan": 82.65, "Koszt_Jedn_Rzecz": 87.6949, "Koszt_Calk_Plan": 103312.5, "Koszt_Calk_Rzecz": 109618.625, "Odchylenie_Calk_PLN": 6306.12500000001, "Odchylenie_Cenowe_PLN": 5237.375, "Odchylenie_Zuzycia_PLN": 1068.75000000001, "Nr_Kwartalu": 4}, {"Okres": "2026-Q4", "Zaklad": "Nowy Sącz", "ID_Produktu": "PRD-04", "ID_Materialu": "MAT-02", "Norma_Plan_JM": 0.7, "Zuzycie_Rzecz_JM": 0.7, "Cena_Rzecz_PLN": 219.3, "Produkcja_Rzecz_Szt": 1250, "Koszt_Jedn_Plan": 150.5, "Koszt_Jedn_Rzecz": 153.51, "Koszt_Calk_Plan": 188125, "Koszt_Calk_Rzecz": 191887.5, "Odchylenie_Calk_PLN": 3762.5, "Odchylenie_Cenowe_PLN": 3762.50000000001, "Odchylenie_Zuzycia_PLN": 0, "Nr_Kwartalu": 4}, {"Okres": "2026-Q4", "Zaklad": "Nowy Sącz", "ID_Produktu": "PRD-04", "ID_Materialu": "MAT-07", "Norma_Plan_JM": 0.8, "Zuzycie_Rzecz_JM": 0.8, "Cena_Rzecz_PLN": 100.7, "Produkcja_Rzecz_Szt": 1250, "Koszt_Jedn_Plan": 76, "Koszt_Jedn_Rzecz": 80.56, "Koszt_Calk_Plan": 95000, "Koszt_Calk_Rzecz": 100700, "Odchylenie_Calk_PLN": 5700, "Odchylenie_Cenowe_PLN": 5700, "Odchylenie_Zuzycia_PLN": 0, "Nr_Kwartalu": 4}, {"Okres": "2026-Q4", "Zaklad": "Nowy Sącz", "ID_Produktu": "PRD-04", "ID_Materialu": "MAT-09", "Norma_Plan_JM": 0.8, "Zuzycie_Rzecz_JM": 0.82, "Cena_Rzecz_PLN": 18.5, "Produkcja_Rzecz_Szt": 1250, "Koszt_Jedn_Plan": 14.8, "Koszt_Jedn_Rzecz": 15.17, "Koszt_Calk_Plan": 18500, "Koszt_Calk_Rzecz": 18962.5, "Odchylenie_Calk_PLN": 462.5, "Odchylenie_Cenowe_PLN": 0, "Odchylenie_Zuzycia_PLN": 462.499999999998, "Nr_Kwartalu": 4}, {"Okres": "2026-Q1", "Zaklad": "Nowy Sącz", "ID_Produktu": "PRD-07", "ID_Materialu": "MAT-07", "Norma_Plan_JM": 0.85, "Zuzycie_Rzecz_JM": 0.85, "Cena_Rzecz_PLN": 98.8, "Produkcja_Rzecz_Szt": 2900, "Koszt_Jedn_Plan": 80.75, "Koszt_Jedn_Rzecz": 83.98, "Koszt_Calk_Plan": 234175, "Koszt_Calk_Rzecz": 243542, "Odchylenie_Calk_PLN": 9366.99999999997, "Odchylenie_Cenowe_PLN": 9366.99999999999, "Odchylenie_Zuzycia_PLN": 0, "Nr_Kwartalu": 1}, {"Okres": "2026-Q1", "Zaklad": "Nowy Sącz", "ID_Produktu": "PRD-07", "ID_Materialu": "MAT-08", "Norma_Plan_JM": 5.2, "Zuzycie_Rzecz_JM": 5.3, "Cena_Rzecz_PLN": 4.2, "Produkcja_Rzecz_Szt": 2900, "Koszt_Jedn_Plan": 21.84, "Koszt_Jedn_Rzecz": 22.26, "Koszt_Calk_Plan": 63336, "Koszt_Calk_Rzecz": 64554, "Odchylenie_Calk_PLN": 1218, "Odchylenie_Cenowe_PLN": 0, "Odchylenie_Zuzycia_PLN": 1218, "Nr_Kwartalu": 1}, {"Okres": "2026-Q2", "Zaklad": "Nowy Sącz", "ID_Produktu": "PRD-07", "ID_Materialu": "MAT-07", "Norma_Plan_JM": 0.85, "Zuzycie_Rzecz_JM": 0.85, "Cena_Rzecz_PLN": 101.65, "Produkcja_Rzecz_Szt": 3100, "Koszt_Jedn_Plan": 80.75, "Koszt_Jedn_Rzecz": 86.4025, "Koszt_Calk_Plan": 250325, "Koszt_Calk_Rzecz": 267847.75, "Odchylenie_Calk_PLN": 17522.75, "Odchylenie_Cenowe_PLN": 17522.75, "Odchylenie_Zuzycia_PLN": 0, "Nr_Kwartalu": 2}, {"Okres": "2026-Q2", "Zaklad": "Nowy Sącz", "ID_Produktu": "PRD-07", "ID_Materialu": "MAT-08", "Norma_Plan_JM": 5.2, "Zuzycie_Rzecz_JM": 5.3, "Cena_Rzecz_PLN": 4.2, "Produkcja_Rzecz_Szt": 3100, "Koszt_Jedn_Plan": 21.84, "Koszt_Jedn_Rzecz": 22.26, "Koszt_Calk_Plan": 67704, "Koszt_Calk_Rzecz": 69006, "Odchylenie_Calk_PLN": 1301.99999999999, "Odchylenie_Cenowe_PLN": 0, "Odchylenie_Zuzycia_PLN": 1302, "Nr_Kwartalu": 2}, {"Okres": "2026-Q3", "Zaklad": "Nowy Sącz", "ID_Produktu": "PRD-07", "ID_Materialu": "MAT-07", "Norma_Plan_JM": 0.85, "Zuzycie_Rzecz_JM": 0.85, "Cena_Rzecz_PLN": 103.55, "Produkcja_Rzecz_Szt": 3000, "Koszt_Jedn_Plan": 80.75, "Koszt_Jedn_Rzecz": 88.0175, "Koszt_Calk_Plan": 242250, "Koszt_Calk_Rzecz": 264052.5, "Odchylenie_Calk_PLN": 21802.5, "Odchylenie_Cenowe_PLN": 21802.5, "Odchylenie_Zuzycia_PLN": 0, "Nr_Kwartalu": 3}, {"Okres": "2026-Q3", "Zaklad": "Nowy Sącz", "ID_Produktu": "PRD-07", "ID_Materialu": "MAT-08", "Norma_Plan_JM": 5.2, "Zuzycie_Rzecz_JM": 5.3, "Cena_Rzecz_PLN": 4.28, "Produkcja_Rzecz_Szt": 3000, "Koszt_Jedn_Plan": 21.84, "Koszt_Jedn_Rzecz": 22.684, "Koszt_Calk_Plan": 65520, "Koszt_Calk_Rzecz": 68052, "Odchylenie_Calk_PLN": 2531.99999999999, "Odchylenie_Cenowe_PLN": 1272, "Odchylenie_Zuzycia_PLN": 1260, "Nr_Kwartalu": 3}, {"Okres": "2026-Q4", "Zaklad": "Nowy Sącz", "ID_Produktu": "PRD-07", "ID_Materialu": "MAT-07", "Norma_Plan_JM": 0.85, "Zuzycie_Rzecz_JM": 0.85, "Cena_Rzecz_PLN": 100.7, "Produkcja_Rzecz_Szt": 2800, "Koszt_Jedn_Plan": 80.75, "Koszt_Jedn_Rzecz": 85.595, "Koszt_Calk_Plan": 226100, "Koszt_Calk_Rzecz": 239666, "Odchylenie_Calk_PLN": 13566, "Odchylenie_Cenowe_PLN": 13566, "Odchylenie_Zuzycia_PLN": 0, "Nr_Kwartalu": 4}, {"Okres": "2026-Q4", "Zaklad": "Nowy Sącz", "ID_Produktu": "PRD-07", "ID_Materialu": "MAT-08", "Norma_Plan_JM": 5.2, "Zuzycie_Rzecz_JM": 5.3, "Cena_Rzecz_PLN": 4.24, "Produkcja_Rzecz_Szt": 2800, "Koszt_Jedn_Plan": 21.84, "Koszt_Jedn_Rzecz": 22.472, "Koszt_Calk_Plan": 61152, "Koszt_Calk_Rzecz": 62921.6, "Odchylenie_Calk_PLN": 1769.6, "Odchylenie_Cenowe_PLN": 593.6, "Odchylenie_Zuzycia_PLN": 1176, "Nr_Kwartalu": 4}, {"Okres": "2026-Q1", "Zaklad": "Mielec", "ID_Produktu": "PRD-01", "ID_Materialu": "MAT-01", "Norma_Plan_JM": 4.2, "Zuzycie_Rzecz_JM": 4.49, "Cena_Rzecz_PLN": 29.07, "Produkcja_Rzecz_Szt": 1250, "Koszt_Jedn_Plan": 119.7, "Koszt_Jedn_Rzecz": 130.5243, "Koszt_Calk_Plan": 149625, "Koszt_Calk_Rzecz": 163155.375, "Odchylenie_Calk_PLN": 13530.375, "Odchylenie_Cenowe_PLN": 3199.125, "Odchylenie_Zuzycia_PLN": 10331.25, "Nr_Kwartalu": 1}, {"Okres": "2026-Q1", "Zaklad": "Mielec", "ID_Produktu": "PRD-01", "ID_Materialu": "MAT-02", "Norma_Plan_JM": 1, "Zuzycie_Rzecz_JM": 1, "Cena_Rzecz_PLN": 215, "Produkcja_Rzecz_Szt": 1250, "Koszt_Jedn_Plan": 215, "Koszt_Jedn_Rzecz": 215, "Koszt_Calk_Plan": 268750, "Koszt_Calk_Rzecz": 268750, "Odchylenie_Calk_PLN": 0, "Odchylenie_Cenowe_PLN": 0, "Odchylenie_Zuzycia_PLN": 0, "Nr_Kwartalu": 1}, {"Okres": "2026-Q1", "Zaklad": "Mielec", "ID_Produktu": "PRD-01", "ID_Materialu": "MAT-06", "Norma_Plan_JM": 1, "Zuzycie_Rzecz_JM": 1.01, "Cena_Rzecz_PLN": 96.96, "Produkcja_Rzecz_Szt": 1250, "Koszt_Jedn_Plan": 96, "Koszt_Jedn_Rzecz": 97.9296, "Koszt_Calk_Plan": 120000, "Koszt_Calk_Rzecz": 122412, "Odchylenie_Calk_PLN": 2411.99999999999, "Odchylenie_Cenowe_PLN": 1211.99999999999, "Odchylenie_Zuzycia_PLN": 1200, "Nr_Kwartalu": 1}, {"Okres": "2026-Q1", "Zaklad": "Mielec", "ID_Produktu": "PRD-01", "ID_Materialu": "MAT-07", "Norma_Plan_JM": 1, "Zuzycie_Rzecz_JM": 1.01, "Cena_Rzecz_PLN": 98.8, "Produkcja_Rzecz_Szt": 1250, "Koszt_Jedn_Plan": 95, "Koszt_Jedn_Rzecz": 99.788, "Koszt_Calk_Plan": 118750, "Koszt_Calk_Rzecz": 124735, "Odchylenie_Calk_PLN": 5985, "Odchylenie_Cenowe_PLN": 4797.5, "Odchylenie_Zuzycia_PLN": 1187.5, "Nr_Kwartalu": 1}, {"Okres": "2026-Q1", "Zaklad": "Mielec", "ID_Produktu": "PRD-01", "ID_Materialu": "MAT-08", "Norma_Plan_JM": 8.5, "Zuzycie_Rzecz_JM": 8.84, "Cena_Rzecz_PLN": 4.2, "Produkcja_Rzecz_Szt": 1250, "Koszt_Jedn_Plan": 35.7, "Koszt_Jedn_Rzecz": 37.128, "Koszt_Calk_Plan": 44625, "Koszt_Calk_Rzecz": 46410, "Odchylenie_Calk_PLN": 1785, "Odchylenie_Cenowe_PLN": 0, "Odchylenie_Zuzycia_PLN": 1785, "Nr_Kwartalu": 1}, {"Okres": "2026-Q2", "Zaklad": "Mielec", "ID_Produktu": "PRD-01", "ID_Materialu": "MAT-01", "Norma_Plan_JM": 4.2, "Zuzycie_Rzecz_JM": 4.54, "Cena_Rzecz_PLN": 30.21, "Produkcja_Rzecz_Szt": 1350, "Koszt_Jedn_Plan": 119.7, "Koszt_Jedn_Rzecz": 137.1534, "Koszt_Calk_Plan": 161595, "Koszt_Calk_Rzecz": 185157.09, "Odchylenie_Calk_PLN": 23562.09, "Odchylenie_Cenowe_PLN": 10480.59, "Odchylenie_Zuzycia_PLN": 13081.5, "Nr_Kwartalu": 2}, {"Okres": "2026-Q2", "Zaklad": "Mielec", "ID_Produktu": "PRD-01", "ID_Materialu": "MAT-02", "Norma_Plan_JM": 1, "Zuzycie_Rzecz_JM": 1.01, "Cena_Rzecz_PLN": 219.3, "Produkcja_Rzecz_Szt": 1350, "Koszt_Jedn_Plan": 215, "Koszt_Jedn_Rzecz": 221.493, "Koszt_Calk_Plan": 290250, "Koszt_Calk_Rzecz": 299015.55, "Odchylenie_Calk_PLN": 8765.55000000005, "Odchylenie_Cenowe_PLN": 5863.05000000002, "Odchylenie_Zuzycia_PLN": 2902.5, "Nr_Kwartalu": 2}, {"Okres": "2026-Q2", "Zaklad": "Mielec", "ID_Produktu": "PRD-01", "ID_Materialu": "MAT-06", "Norma_Plan_JM": 1, "Zuzycie_Rzecz_JM": 1.01, "Cena_Rzecz_PLN": 98.88, "Produkcja_Rzecz_Szt": 1350, "Koszt_Jedn_Plan": 96, "Koszt_Jedn_Rzecz": 99.8688, "Koszt_Calk_Plan": 129600, "Koszt_Calk_Rzecz": 134822.88, "Odchylenie_Calk_PLN": 5222.88, "Odchylenie_Cenowe_PLN": 3926.87999999999, "Odchylenie_Zuzycia_PLN": 1296, "Nr_Kwartalu": 2}, {"Okres": "2026-Q2", "Zaklad": "Mielec", "ID_Produktu": "PRD-01", "ID_Materialu": "MAT-07", "Norma_Plan_JM": 1, "Zuzycie_Rzecz_JM": 1.01, "Cena_Rzecz_PLN": 101.65, "Produkcja_Rzecz_Szt": 1350, "Koszt_Jedn_Plan": 95, "Koszt_Jedn_Rzecz": 102.6665, "Koszt_Calk_Plan": 128250, "Koszt_Calk_Rzecz": 138599.775, "Odchylenie_Calk_PLN": 10349.775, "Odchylenie_Cenowe_PLN": 9067.27500000001, "Odchylenie_Zuzycia_PLN": 1282.5, "Nr_Kwartalu": 2}, {"Okres": "2026-Q2", "Zaklad": "Mielec", "ID_Produktu": "PRD-01", "ID_Materialu": "MAT-08", "Norma_Plan_JM": 8.5, "Zuzycie_Rzecz_JM": 8.84, "Cena_Rzecz_PLN": 4.2, "Produkcja_Rzecz_Szt": 1350, "Koszt_Jedn_Plan": 35.7, "Koszt_Jedn_Rzecz": 37.128, "Koszt_Calk_Plan": 48195, "Koszt_Calk_Rzecz": 50122.8, "Odchylenie_Calk_PLN": 1927.8, "Odchylenie_Cenowe_PLN": 0, "Odchylenie_Zuzycia_PLN": 1927.8, "Nr_Kwartalu": 2}, {"Okres": "2026-Q3", "Zaklad": "Mielec", "ID_Produktu": "PRD-01", "ID_Materialu": "MAT-01", "Norma_Plan_JM": 4.2, "Zuzycie_Rzecz_JM": 4.45, "Cena_Rzecz_PLN": 30.78, "Produkcja_Rzecz_Szt": 1300, "Koszt_Jedn_Plan": 119.7, "Koszt_Jedn_Rzecz": 136.971, "Koszt_Calk_Plan": 155610, "Koszt_Calk_Rzecz": 178062.3, "Odchylenie_Calk_PLN": 22452.3, "Odchylenie_Cenowe_PLN": 13189.8, "Odchylenie_Zuzycia_PLN": 9262.5, "Nr_Kwartalu": 3}, {"Okres": "2026-Q3", "Zaklad": "Mielec", "ID_Produktu": "PRD-01", "ID_Materialu": "MAT-02", "Norma_Plan_JM": 1, "Zuzycie_Rzecz_JM": 1.01, "Cena_Rzecz_PLN": 221.45, "Produkcja_Rzecz_Szt": 1300, "Koszt_Jedn_Plan": 215, "Koszt_Jedn_Rzecz": 223.6645, "Koszt_Calk_Plan": 279500, "Koszt_Calk_Rzecz": 290763.85, "Odchylenie_Calk_PLN": 11263.85, "Odchylenie_Cenowe_PLN": 8468.84999999999, "Odchylenie_Zuzycia_PLN": 2795, "Nr_Kwartalu": 3}, {"Okres": "2026-Q3", "Zaklad": "Mielec", "ID_Produktu": "PRD-01", "ID_Materialu": "MAT-06", "Norma_Plan_JM": 1, "Zuzycie_Rzecz_JM": 1.01, "Cena_Rzecz_PLN": 98.88, "Produkcja_Rzecz_Szt": 1300, "Koszt_Jedn_Plan": 96, "Koszt_Jedn_Rzecz": 99.8688, "Koszt_Calk_Plan": 124800, "Koszt_Calk_Rzecz": 129829.44, "Odchylenie_Calk_PLN": 5029.43999999999, "Odchylenie_Cenowe_PLN": 3781.43999999999, "Odchylenie_Zuzycia_PLN": 1248, "Nr_Kwartalu": 3}, {"Okres": "2026-Q3", "Zaklad": "Mielec", "ID_Produktu": "PRD-01", "ID_Materialu": "MAT-07", "Norma_Plan_JM": 1, "Zuzycie_Rzecz_JM": 1.01, "Cena_Rzecz_PLN": 103.55, "Produkcja_Rzecz_Szt": 1300, "Koszt_Jedn_Plan": 95, "Koszt_Jedn_Rzecz": 104.5855, "Koszt_Calk_Plan": 123500, "Koszt_Calk_Rzecz": 135961.15, "Odchylenie_Calk_PLN": 12461.15, "Odchylenie_Cenowe_PLN": 11226.15, "Odchylenie_Zuzycia_PLN": 1235, "Nr_Kwartalu": 3}, {"Okres": "2026-Q3", "Zaklad": "Mielec", "ID_Produktu": "PRD-01", "ID_Materialu": "MAT-08", "Norma_Plan_JM": 8.5, "Zuzycie_Rzecz_JM": 8.84, "Cena_Rzecz_PLN": 4.28, "Produkcja_Rzecz_Szt": 1300, "Koszt_Jedn_Plan": 35.7, "Koszt_Jedn_Rzecz": 37.8352, "Koszt_Calk_Plan": 46410, "Koszt_Calk_Rzecz": 49185.76, "Odchylenie_Calk_PLN": 2775.75999999999, "Odchylenie_Cenowe_PLN": 919.360000000001, "Odchylenie_Zuzycia_PLN": 1856.4, "Nr_Kwartalu": 3}, {"Okres": "2026-Q4", "Zaklad": "Mielec", "ID_Produktu": "PRD-01", "ID_Materialu": "MAT-01", "Norma_Plan_JM": 4.2, "Zuzycie_Rzecz_JM": 4.28, "Cena_Rzecz_PLN": 29.93, "Produkcja_Rzecz_Szt": 1200, "Koszt_Jedn_Plan": 119.7, "Koszt_Jedn_Rzecz": 128.1004, "Koszt_Calk_Plan": 143640, "Koszt_Calk_Rzecz": 153720.48, "Odchylenie_Calk_PLN": 10080.48, "Odchylenie_Cenowe_PLN": 7344.48, "Odchylenie_Zuzycia_PLN": 2736, "Nr_Kwartalu": 4}, {"Okres": "2026-Q4", "Zaklad": "Mielec", "ID_Produktu": "PRD-01", "ID_Materialu": "MAT-02", "Norma_Plan_JM": 1, "Zuzycie_Rzecz_JM": 1, "Cena_Rzecz_PLN": 219.3, "Produkcja_Rzecz_Szt": 1200, "Koszt_Jedn_Plan": 215, "Koszt_Jedn_Rzecz": 219.3, "Koszt_Calk_Plan": 258000, "Koszt_Calk_Rzecz": 263160, "Odchylenie_Calk_PLN": 5160, "Odchylenie_Cenowe_PLN": 5160.00000000001, "Odchylenie_Zuzycia_PLN": 0, "Nr_Kwartalu": 4}, {"Okres": "2026-Q4", "Zaklad": "Mielec", "ID_Produktu": "PRD-01", "ID_Materialu": "MAT-06", "Norma_Plan_JM": 1, "Zuzycie_Rzecz_JM": 1.01, "Cena_Rzecz_PLN": 97.92, "Produkcja_Rzecz_Szt": 1200, "Koszt_Jedn_Plan": 96, "Koszt_Jedn_Rzecz": 98.8992, "Koszt_Calk_Plan": 115200, "Koszt_Calk_Rzecz": 118679.04, "Odchylenie_Calk_PLN": 3479.04000000001, "Odchylenie_Cenowe_PLN": 2327.04, "Odchylenie_Zuzycia_PLN": 1152, "Nr_Kwartalu": 4}, {"Okres": "2026-Q4", "Zaklad": "Mielec", "ID_Produktu": "PRD-01", "ID_Materialu": "MAT-07", "Norma_Plan_JM": 1, "Zuzycie_Rzecz_JM": 1.01, "Cena_Rzecz_PLN": 100.7, "Produkcja_Rzecz_Szt": 1200, "Koszt_Jedn_Plan": 95, "Koszt_Jedn_Rzecz": 101.707, "Koszt_Calk_Plan": 114000, "Koszt_Calk_Rzecz": 122048.4, "Odchylenie_Calk_PLN": 8048.40000000001, "Odchylenie_Cenowe_PLN": 6908.4, "Odchylenie_Zuzycia_PLN": 1140, "Nr_Kwartalu": 4}, {"Okres": "2026-Q4", "Zaklad": "Mielec", "ID_Produktu": "PRD-01", "ID_Materialu": "MAT-08", "Norma_Plan_JM": 8.5, "Zuzycie_Rzecz_JM": 8.84, "Cena_Rzecz_PLN": 4.24, "Produkcja_Rzecz_Szt": 1200, "Koszt_Jedn_Plan": 35.7, "Koszt_Jedn_Rzecz": 37.4816, "Koszt_Calk_Plan": 42840, "Koszt_Calk_Rzecz": 44977.92, "Odchylenie_Calk_PLN": 2137.92, "Odchylenie_Cenowe_PLN": 424.32, "Odchylenie_Zuzycia_PLN": 1713.6, "Nr_Kwartalu": 4}, {"Okres": "2026-Q1", "Zaklad": "Mielec", "ID_Produktu": "PRD-05", "ID_Materialu": "MAT-10", "Norma_Plan_JM": 1, "Zuzycie_Rzecz_JM": 1.07, "Cena_Rzecz_PLN": 169.95, "Produkcja_Rzecz_Szt": 3800, "Koszt_Jedn_Plan": 165, "Koszt_Jedn_Rzecz": 181.8465, "Koszt_Calk_Plan": 627000, "Koszt_Calk_Rzecz": 691016.7, "Odchylenie_Calk_PLN": 64016.7, "Odchylenie_Cenowe_PLN": 20126.7, "Odchylenie_Zuzycia_PLN": 43890, "Nr_Kwartalu": 1}, {"Okres": "2026-Q1", "Zaklad": "Mielec", "ID_Produktu": "PRD-05", "ID_Materialu": "MAT-06", "Norma_Plan_JM": 0.6, "Zuzycie_Rzecz_JM": 0.61, "Cena_Rzecz_PLN": 96.96, "Produkcja_Rzecz_Szt": 3800, "Koszt_Jedn_Plan": 57.6, "Koszt_Jedn_Rzecz": 59.1456, "Koszt_Calk_Plan": 218880, "Koszt_Calk_Rzecz": 224753.28, "Odchylenie_Calk_PLN": 5873.28, "Odchylenie_Cenowe_PLN": 2225.27999999999, "Odchylenie_Zuzycia_PLN": 3648, "Nr_Kwartalu": 1}, {"Okres": "2026-Q1", "Zaklad": "Mielec", "ID_Produktu": "PRD-05", "ID_Materialu": "MAT-08", "Norma_Plan_JM": 4, "Zuzycie_Rzecz_JM": 4.16, "Cena_Rzecz_PLN": 4.2, "Produkcja_Rzecz_Szt": 3800, "Koszt_Jedn_Plan": 16.8, "Koszt_Jedn_Rzecz": 17.472, "Koszt_Calk_Plan": 63840, "Koszt_Calk_Rzecz": 66393.6, "Odchylenie_Calk_PLN": 2553.60000000001, "Odchylenie_Cenowe_PLN": 0, "Odchylenie_Zuzycia_PLN": 2553.6, "Nr_Kwartalu": 1}, {"Okres": "2026-Q2", "Zaklad": "Mielec", "ID_Produktu": "PRD-05", "ID_Materialu": "MAT-10", "Norma_Plan_JM": 1, "Zuzycie_Rzecz_JM": 1.08, "Cena_Rzecz_PLN": 173.25, "Produkcja_Rzecz_Szt": 4100, "Koszt_Jedn_Plan": 165, "Koszt_Jedn_Rzecz": 187.11, "Koszt_Calk_Plan": 676500, "Koszt_Calk_Rzecz": 767151, "Odchylenie_Calk_PLN": 90651, "Odchylenie_Cenowe_PLN": 36531, "Odchylenie_Zuzycia_PLN": 54120.0000000001, "Nr_Kwartalu": 2}, {"Okres": "2026-Q2", "Zaklad": "Mielec", "ID_Produktu": "PRD-05", "ID_Materialu": "MAT-06", "Norma_Plan_JM": 0.6, "Zuzycie_Rzecz_JM": 0.61, "Cena_Rzecz_PLN": 98.88, "Produkcja_Rzecz_Szt": 4100, "Koszt_Jedn_Plan": 57.6, "Koszt_Jedn_Rzecz": 60.3168, "Koszt_Calk_Plan": 236160, "Koszt_Calk_Rzecz": 247298.88, "Odchylenie_Calk_PLN": 11138.88, "Odchylenie_Cenowe_PLN": 7202.87999999999, "Odchylenie_Zuzycia_PLN": 3936, "Nr_Kwartalu": 2}, {"Okres": "2026-Q2", "Zaklad": "Mielec", "ID_Produktu": "PRD-05", "ID_Materialu": "MAT-08", "Norma_Plan_JM": 4, "Zuzycie_Rzecz_JM": 4.16, "Cena_Rzecz_PLN": 4.2, "Produkcja_Rzecz_Szt": 4100, "Koszt_Jedn_Plan": 16.8, "Koszt_Jedn_Rzecz": 17.472, "Koszt_Calk_Plan": 68880, "Koszt_Calk_Rzecz": 71635.2, "Odchylenie_Calk_PLN": 2755.20000000001, "Odchylenie_Cenowe_PLN": 0, "Odchylenie_Zuzycia_PLN": 2755.2, "Nr_Kwartalu": 2}, {"Okres": "2026-Q3", "Zaklad": "Mielec", "ID_Produktu": "PRD-05", "ID_Materialu": "MAT-10", "Norma_Plan_JM": 1, "Zuzycie_Rzecz_JM": 1.06, "Cena_Rzecz_PLN": 176.55, "Produkcja_Rzecz_Szt": 4200, "Koszt_Jedn_Plan": 165, "Koszt_Jedn_Rzecz": 187.143, "Koszt_Calk_Plan": 693000, "Koszt_Calk_Rzecz": 786000.6, "Odchylenie_Calk_PLN": 93000.6000000001, "Odchylenie_Cenowe_PLN": 51420.6000000001, "Odchylenie_Zuzycia_PLN": 41580, "Nr_Kwartalu": 3}, {"Okres": "2026-Q3", "Zaklad": "Mielec", "ID_Produktu": "PRD-05", "ID_Materialu": "MAT-06", "Norma_Plan_JM": 0.6, "Zuzycie_Rzecz_JM": 0.61, "Cena_Rzecz_PLN": 98.88, "Produkcja_Rzecz_Szt": 4200, "Koszt_Jedn_Plan": 57.6, "Koszt_Jedn_Rzecz": 60.3168, "Koszt_Calk_Plan": 241920, "Koszt_Calk_Rzecz": 253330.56, "Odchylenie_Calk_PLN": 11410.56, "Odchylenie_Cenowe_PLN": 7378.55999999999, "Odchylenie_Zuzycia_PLN": 4032, "Nr_Kwartalu": 3}, {"Okres": "2026-Q3", "Zaklad": "Mielec", "ID_Produktu": "PRD-05", "ID_Materialu": "MAT-08", "Norma_Plan_JM": 4, "Zuzycie_Rzecz_JM": 4.16, "Cena_Rzecz_PLN": 4.28, "Produkcja_Rzecz_Szt": 4200, "Koszt_Jedn_Plan": 16.8, "Koszt_Jedn_Rzecz": 17.8048, "Koszt_Calk_Plan": 70560, "Koszt_Calk_Rzecz": 74780.16, "Odchylenie_Calk_PLN": 4220.16, "Odchylenie_Cenowe_PLN": 1397.76, "Odchylenie_Zuzycia_PLN": 2822.4, "Nr_Kwartalu": 3}, {"Okres": "2026-Q4", "Zaklad": "Mielec", "ID_Produktu": "PRD-05", "ID_Materialu": "MAT-10", "Norma_Plan_JM": 1, "Zuzycie_Rzecz_JM": 1.02, "Cena_Rzecz_PLN": 173.25, "Produkcja_Rzecz_Szt": 4000, "Koszt_Jedn_Plan": 165, "Koszt_Jedn_Rzecz": 176.715, "Koszt_Calk_Plan": 660000, "Koszt_Calk_Rzecz": 706860, "Odchylenie_Calk_PLN": 46860, "Odchylenie_Cenowe_PLN": 33660, "Odchylenie_Zuzycia_PLN": 13200, "Nr_Kwartalu": 4}, {"Okres": "2026-Q4", "Zaklad": "Mielec", "ID_Produktu": "PRD-05", "ID_Materialu": "MAT-06", "Norma_Plan_JM": 0.6, "Zuzycie_Rzecz_JM": 0.61, "Cena_Rzecz_PLN": 97.92, "Produkcja_Rzecz_Szt": 4000, "Koszt_Jedn_Plan": 57.6, "Koszt_Jedn_Rzecz": 59.7312, "Koszt_Calk_Plan": 230400, "Koszt_Calk_Rzecz": 238924.8, "Odchylenie_Calk_PLN": 8524.80000000005, "Odchylenie_Cenowe_PLN": 4684.8, "Odchylenie_Zuzycia_PLN": 3840, "Nr_Kwartalu": 4}, {"Okres": "2026-Q4", "Zaklad": "Mielec", "ID_Produktu": "PRD-05", "ID_Materialu": "MAT-08", "Norma_Plan_JM": 4, "Zuzycie_Rzecz_JM": 4.16, "Cena_Rzecz_PLN": 4.24, "Produkcja_Rzecz_Szt": 4000, "Koszt_Jedn_Plan": 16.8, "Koszt_Jedn_Rzecz": 17.6384, "Koszt_Calk_Plan": 67200, "Koszt_Calk_Rzecz": 70553.6, "Odchylenie_Calk_PLN": 3353.60000000001, "Odchylenie_Cenowe_PLN": 665.600000000001, "Odchylenie_Zuzycia_PLN": 2688, "Nr_Kwartalu": 4}, {"Okres": "2026-Q1", "Zaklad": "Mielec", "ID_Produktu": "PRD-06", "ID_Materialu": "MAT-11", "Norma_Plan_JM": 1, "Zuzycie_Rzecz_JM": 1.01, "Cena_Rzecz_PLN": 346.8, "Produkcja_Rzecz_Szt": 1100, "Koszt_Jedn_Plan": 340, "Koszt_Jedn_Rzecz": 350.268, "Koszt_Calk_Plan": 374000, "Koszt_Calk_Rzecz": 385294.8, "Odchylenie_Calk_PLN": 11294.8, "Odchylenie_Cenowe_PLN": 7554.80000000001, "Odchylenie_Zuzycia_PLN": 3740, "Nr_Kwartalu": 1}, {"Okres": "2026-Q1", "Zaklad": "Mielec", "ID_Produktu": "PRD-06", "ID_Materialu": "MAT-09", "Norma_Plan_JM": 1, "Zuzycie_Rzecz_JM": 1.04, "Cena_Rzecz_PLN": 18.68, "Produkcja_Rzecz_Szt": 1100, "Koszt_Jedn_Plan": 18.5, "Koszt_Jedn_Rzecz": 19.4272, "Koszt_Calk_Plan": 20350, "Koszt_Calk_Rzecz": 21369.92, "Odchylenie_Calk_PLN": 1019.92, "Odchylenie_Cenowe_PLN": 205.92, "Odchylenie_Zuzycia_PLN": 814.000000000001, "Nr_Kwartalu": 1}, {"Okres": "2026-Q1", "Zaklad": "Mielec", "ID_Produktu": "PRD-06", "ID_Materialu": "MAT-08", "Norma_Plan_JM": 4.2, "Zuzycie_Rzecz_JM": 4.37, "Cena_Rzecz_PLN": 4.2, "Produkcja_Rzecz_Szt": 1100, "Koszt_Jedn_Plan": 17.64, "Koszt_Jedn_Rzecz": 18.354, "Koszt_Calk_Plan": 19404, "Koszt_Calk_Rzecz": 20189.4, "Odchylenie_Calk_PLN": 785.400000000001, "Odchylenie_Cenowe_PLN": 0, "Odchylenie_Zuzycia_PLN": 785.4, "Nr_Kwartalu": 1}, {"Okres": "2026-Q2", "Zaklad": "Mielec", "ID_Produktu": "PRD-06", "ID_Materialu": "MAT-11", "Norma_Plan_JM": 1, "Zuzycie_Rzecz_JM": 1.01, "Cena_Rzecz_PLN": 353.6, "Produkcja_Rzecz_Szt": 1150, "Koszt_Jedn_Plan": 340, "Koszt_Jedn_Rzecz": 357.136, "Koszt_Calk_Plan": 391000, "Koszt_Calk_Rzecz": 410706.4, "Odchylenie_Calk_PLN": 19706.4, "Odchylenie_Cenowe_PLN": 15796.4, "Odchylenie_Zuzycia_PLN": 3910, "Nr_Kwartalu": 2}, {"Okres": "2026-Q2", "Zaklad": "Mielec", "ID_Produktu": "PRD-06", "ID_Materialu": "MAT-09", "Norma_Plan_JM": 1, "Zuzycie_Rzecz_JM": 1.04, "Cena_Rzecz_PLN": 18.87, "Produkcja_Rzecz_Szt": 1150, "Koszt_Jedn_Plan": 18.5, "Koszt_Jedn_Rzecz": 19.6248, "Koszt_Calk_Plan": 21275, "Koszt_Calk_Rzecz": 22568.52, "Odchylenie_Calk_PLN": 1293.52, "Odchylenie_Cenowe_PLN": 442.520000000001, "Odchylenie_Zuzycia_PLN": 851.000000000001, "Nr_Kwartalu": 2}, {"Okres": "2026-Q2", "Zaklad": "Mielec", "ID_Produktu": "PRD-06", "ID_Materialu": "MAT-08", "Norma_Plan_JM": 4.2, "Zuzycie_Rzecz_JM": 4.37, "Cena_Rzecz_PLN": 4.2, "Produkcja_Rzecz_Szt": 1150, "Koszt_Jedn_Plan": 17.64, "Koszt_Jedn_Rzecz": 18.354, "Koszt_Calk_Plan": 20286, "Koszt_Calk_Rzecz": 21107.1, "Odchylenie_Calk_PLN": 821.100000000002, "Odchylenie_Cenowe_PLN": 0, "Odchylenie_Zuzycia_PLN": 821.1, "Nr_Kwartalu": 2}, {"Okres": "2026-Q3", "Zaklad": "Mielec", "ID_Produktu": "PRD-06", "ID_Materialu": "MAT-11", "Norma_Plan_JM": 1, "Zuzycie_Rzecz_JM": 1.01, "Cena_Rzecz_PLN": 353.6, "Produkcja_Rzecz_Szt": 1200, "Koszt_Jedn_Plan": 340, "Koszt_Jedn_Rzecz": 357.136, "Koszt_Calk_Plan": 408000, "Koszt_Calk_Rzecz": 428563.2, "Odchylenie_Calk_PLN": 20563.2, "Odchylenie_Cenowe_PLN": 16483.2, "Odchylenie_Zuzycia_PLN": 4080, "Nr_Kwartalu": 3}, {"Okres": "2026-Q3", "Zaklad": "Mielec", "ID_Produktu": "PRD-06", "ID_Materialu": "MAT-09", "Norma_Plan_JM": 1, "Zuzycie_Rzecz_JM": 1.04, "Cena_Rzecz_PLN": 18.87, "Produkcja_Rzecz_Szt": 1200, "Koszt_Jedn_Plan": 18.5, "Koszt_Jedn_Rzecz": 19.6248, "Koszt_Calk_Plan": 22200, "Koszt_Calk_Rzecz": 23549.76, "Odchylenie_Calk_PLN": 1349.76, "Odchylenie_Cenowe_PLN": 461.760000000001, "Odchylenie_Zuzycia_PLN": 888.000000000001, "Nr_Kwartalu": 3}, {"Okres": "2026-Q3", "Zaklad": "Mielec", "ID_Produktu": "PRD-06", "ID_Materialu": "MAT-08", "Norma_Plan_JM": 4.2, "Zuzycie_Rzecz_JM": 4.37, "Cena_Rzecz_PLN": 4.28, "Produkcja_Rzecz_Szt": 1200, "Koszt_Jedn_Plan": 17.64, "Koszt_Jedn_Rzecz": 18.7036, "Koszt_Calk_Plan": 21168, "Koszt_Calk_Rzecz": 22444.32, "Odchylenie_Calk_PLN": 1276.32, "Odchylenie_Cenowe_PLN": 419.52, "Odchylenie_Zuzycia_PLN": 856.8, "Nr_Kwartalu": 3}, {"Okres": "2026-Q4", "Zaklad": "Mielec", "ID_Produktu": "PRD-06", "ID_Materialu": "MAT-11", "Norma_Plan_JM": 1, "Zuzycie_Rzecz_JM": 1.01, "Cena_Rzecz_PLN": 350.2, "Produkcja_Rzecz_Szt": 1100, "Koszt_Jedn_Plan": 340, "Koszt_Jedn_Rzecz": 353.702, "Koszt_Calk_Plan": 374000, "Koszt_Calk_Rzecz": 389072.2, "Odchylenie_Calk_PLN": 15072.2, "Odchylenie_Cenowe_PLN": 11332.2, "Odchylenie_Zuzycia_PLN": 3740, "Nr_Kwartalu": 4}, {"Okres": "2026-Q4", "Zaklad": "Mielec", "ID_Produktu": "PRD-06", "ID_Materialu": "MAT-09", "Norma_Plan_JM": 1, "Zuzycie_Rzecz_JM": 1.04, "Cena_Rzecz_PLN": 18.5, "Produkcja_Rzecz_Szt": 1100, "Koszt_Jedn_Plan": 18.5, "Koszt_Jedn_Rzecz": 19.24, "Koszt_Calk_Plan": 20350, "Koszt_Calk_Rzecz": 21164, "Odchylenie_Calk_PLN": 814.000000000004, "Odchylenie_Cenowe_PLN": 0, "Odchylenie_Zuzycia_PLN": 814.000000000001, "Nr_Kwartalu": 4}, {"Okres": "2026-Q4", "Zaklad": "Mielec", "ID_Produktu": "PRD-06", "ID_Materialu": "MAT-08", "Norma_Plan_JM": 4.2, "Zuzycie_Rzecz_JM": 4.37, "Cena_Rzecz_PLN": 4.24, "Produkcja_Rzecz_Szt": 1100, "Koszt_Jedn_Plan": 17.64, "Koszt_Jedn_Rzecz": 18.5288, "Koszt_Calk_Plan": 19404, "Koszt_Calk_Rzecz": 20381.68, "Odchylenie_Calk_PLN": 977.68, "Odchylenie_Cenowe_PLN": 192.28, "Odchylenie_Zuzycia_PLN": 785.4, "Nr_Kwartalu": 4}, {"Okres": "2026-Q1", "Zaklad": "Mielec", "ID_Produktu": "PRD-07", "ID_Materialu": "MAT-07", "Norma_Plan_JM": 0.85, "Zuzycie_Rzecz_JM": 0.86, "Cena_Rzecz_PLN": 98.8, "Produkcja_Rzecz_Szt": 1900, "Koszt_Jedn_Plan": 80.75, "Koszt_Jedn_Rzecz": 84.968, "Koszt_Calk_Plan": 153425, "Koszt_Calk_Rzecz": 161439.2, "Odchylenie_Calk_PLN": 8014.19999999998, "Odchylenie_Cenowe_PLN": 6209.2, "Odchylenie_Zuzycia_PLN": 1805, "Nr_Kwartalu": 1}, {"Okres": "2026-Q1", "Zaklad": "Mielec", "ID_Produktu": "PRD-07", "ID_Materialu": "MAT-08", "Norma_Plan_JM": 5.2, "Zuzycie_Rzecz_JM": 5.41, "Cena_Rzecz_PLN": 4.2, "Produkcja_Rzecz_Szt": 1900, "Koszt_Jedn_Plan": 21.84, "Koszt_Jedn_Rzecz": 22.722, "Koszt_Calk_Plan": 41496, "Koszt_Calk_Rzecz": 43171.8, "Odchylenie_Calk_PLN": 1675.8, "Odchylenie_Cenowe_PLN": 0, "Odchylenie_Zuzycia_PLN": 1675.8, "Nr_Kwartalu": 1}, {"Okres": "2026-Q2", "Zaklad": "Mielec", "ID_Produktu": "PRD-07", "ID_Materialu": "MAT-07", "Norma_Plan_JM": 0.85, "Zuzycie_Rzecz_JM": 0.86, "Cena_Rzecz_PLN": 101.65, "Produkcja_Rzecz_Szt": 2100, "Koszt_Jedn_Plan": 80.75, "Koszt_Jedn_Rzecz": 87.419, "Koszt_Calk_Plan": 169575, "Koszt_Calk_Rzecz": 183579.9, "Odchylenie_Calk_PLN": 14004.9, "Odchylenie_Cenowe_PLN": 12009.9, "Odchylenie_Zuzycia_PLN": 1995, "Nr_Kwartalu": 2}, {"Okres": "2026-Q2", "Zaklad": "Mielec", "ID_Produktu": "PRD-07", "ID_Materialu": "MAT-08", "Norma_Plan_JM": 5.2, "Zuzycie_Rzecz_JM": 5.41, "Cena_Rzecz_PLN": 4.2, "Produkcja_Rzecz_Szt": 2100, "Koszt_Jedn_Plan": 21.84, "Koszt_Jedn_Rzecz": 22.722, "Koszt_Calk_Plan": 45864, "Koszt_Calk_Rzecz": 47716.2, "Odchylenie_Calk_PLN": 1852.2, "Odchylenie_Cenowe_PLN": 0, "Odchylenie_Zuzycia_PLN": 1852.2, "Nr_Kwartalu": 2}, {"Okres": "2026-Q3", "Zaklad": "Mielec", "ID_Produktu": "PRD-07", "ID_Materialu": "MAT-07", "Norma_Plan_JM": 0.85, "Zuzycie_Rzecz_JM": 0.86, "Cena_Rzecz_PLN": 103.55, "Produkcja_Rzecz_Szt": 2050, "Koszt_Jedn_Plan": 80.75, "Koszt_Jedn_Rzecz": 89.053, "Koszt_Calk_Plan": 165537.5, "Koszt_Calk_Rzecz": 182558.65, "Odchylenie_Calk_PLN": 17021.15, "Odchylenie_Cenowe_PLN": 15073.65, "Odchylenie_Zuzycia_PLN": 1947.5, "Nr_Kwartalu": 3}, {"Okres": "2026-Q3", "Zaklad": "Mielec", "ID_Produktu": "PRD-07", "ID_Materialu": "MAT-08", "Norma_Plan_JM": 5.2, "Zuzycie_Rzecz_JM": 5.41, "Cena_Rzecz_PLN": 4.28, "Produkcja_Rzecz_Szt": 2050, "Koszt_Jedn_Plan": 21.84, "Koszt_Jedn_Rzecz": 23.1548, "Koszt_Calk_Plan": 44772, "Koszt_Calk_Rzecz": 47467.34, "Odchylenie_Calk_PLN": 2695.34, "Odchylenie_Cenowe_PLN": 887.240000000001, "Odchylenie_Zuzycia_PLN": 1808.1, "Nr_Kwartalu": 3}, {"Okres": "2026-Q4", "Zaklad": "Mielec", "ID_Produktu": "PRD-07", "ID_Materialu": "MAT-07", "Norma_Plan_JM": 0.85, "Zuzycie_Rzecz_JM": 0.86, "Cena_Rzecz_PLN": 100.7, "Produkcja_Rzecz_Szt": 1950, "Koszt_Jedn_Plan": 80.75, "Koszt_Jedn_Rzecz": 86.602, "Koszt_Calk_Plan": 157462.5, "Koszt_Calk_Rzecz": 168873.9, "Odchylenie_Calk_PLN": 11411.4, "Odchylenie_Cenowe_PLN": 9558.90000000001, "Odchylenie_Zuzycia_PLN": 1852.5, "Nr_Kwartalu": 4}, {"Okres": "2026-Q4", "Zaklad": "Mielec", "ID_Produktu": "PRD-07", "ID_Materialu": "MAT-08", "Norma_Plan_JM": 5.2, "Zuzycie_Rzecz_JM": 5.41, "Cena_Rzecz_PLN": 4.24, "Produkcja_Rzecz_Szt": 1950, "Koszt_Jedn_Plan": 21.84, "Koszt_Jedn_Rzecz": 22.9384, "Koszt_Calk_Plan": 42588, "Koszt_Calk_Rzecz": 44729.88, "Odchylenie_Calk_PLN": 2141.88, "Odchylenie_Cenowe_PLN": 421.98, "Odchylenie_Zuzycia_PLN": 1719.9, "Nr_Kwartalu": 4}, {"Okres": "2026-Q1", "Zaklad": "Mielec", "ID_Produktu": "PRD-08", "ID_Materialu": "MAT-12", "Norma_Plan_JM": 1, "Zuzycie_Rzecz_JM": 0.99, "Cena_Rzecz_PLN": 385, "Produkcja_Rzecz_Szt": 1700, "Koszt_Jedn_Plan": 385, "Koszt_Jedn_Rzecz": 381.15, "Koszt_Calk_Plan": 654500, "Koszt_Calk_Rzecz": 647955, "Odchylenie_Calk_PLN": -6545, "Odchylenie_Cenowe_PLN": 0, "Odchylenie_Zuzycia_PLN": -6545.00000000001, "Nr_Kwartalu": 1}, {"Okres": "2026-Q1", "Zaklad": "Mielec", "ID_Produktu": "PRD-08", "ID_Materialu": "MAT-07", "Norma_Plan_JM": 0.65, "Zuzycie_Rzecz_JM": 0.66, "Cena_Rzecz_PLN": 98.8, "Produkcja_Rzecz_Szt": 1700, "Koszt_Jedn_Plan": 61.75, "Koszt_Jedn_Rzecz": 65.208, "Koszt_Calk_Plan": 104975, "Koszt_Calk_Rzecz": 110853.6, "Odchylenie_Calk_PLN": 5878.59999999999, "Odchylenie_Cenowe_PLN": 4263.6, "Odchylenie_Zuzycia_PLN": 1615, "Nr_Kwartalu": 1}, {"Okres": "2026-Q1", "Zaklad": "Mielec", "ID_Produktu": "PRD-08", "ID_Materialu": "MAT-05", "Norma_Plan_JM": 1.8, "Zuzycie_Rzecz_JM": 1.78, "Cena_Rzecz_PLN": 23.76, "Produkcja_Rzecz_Szt": 1700, "Koszt_Jedn_Plan": 43.2, "Koszt_Jedn_Rzecz": 42.2928, "Koszt_Calk_Plan": 73440, "Koszt_Calk_Rzecz": 71897.76, "Odchylenie_Calk_PLN": -1542.23999999999, "Odchylenie_Cenowe_PLN": -726.239999999995, "Odchylenie_Zuzycia_PLN": -816.000000000001, "Nr_Kwartalu": 1}, {"Okres": "2026-Q2", "Zaklad": "Mielec", "ID_Produktu": "PRD-08", "ID_Materialu": "MAT-12", "Norma_Plan_JM": 1, "Zuzycie_Rzecz_JM": 0.99, "Cena_Rzecz_PLN": 381.15, "Produkcja_Rzecz_Szt": 2100, "Koszt_Jedn_Plan": 385, "Koszt_Jedn_Rzecz": 377.3385, "Koszt_Calk_Plan": 808500, "Koszt_Calk_Rzecz": 792410.85, "Odchylenie_Calk_PLN": -16089.1500000001, "Odchylenie_Cenowe_PLN": -8004.15000000005, "Odchylenie_Zuzycia_PLN": -8085.00000000001, "Nr_Kwartalu": 2}, {"Okres": "2026-Q2", "Zaklad": "Mielec", "ID_Produktu": "PRD-08", "ID_Materialu": "MAT-07", "Norma_Plan_JM": 0.65, "Zuzycie_Rzecz_JM": 0.66, "Cena_Rzecz_PLN": 101.65, "Produkcja_Rzecz_Szt": 2100, "Koszt_Jedn_Plan": 61.75, "Koszt_Jedn_Rzecz": 67.089, "Koszt_Calk_Plan": 129675, "Koszt_Calk_Rzecz": 140886.9, "Odchylenie_Calk_PLN": 11211.9, "Odchylenie_Cenowe_PLN": 9216.90000000001, "Odchylenie_Zuzycia_PLN": 1995, "Nr_Kwartalu": 2}, {"Okres": "2026-Q2", "Zaklad": "Mielec", "ID_Produktu": "PRD-08", "ID_Materialu": "MAT-05", "Norma_Plan_JM": 1.8, "Zuzycie_Rzecz_JM": 1.78, "Cena_Rzecz_PLN": 23.52, "Produkcja_Rzecz_Szt": 2100, "Koszt_Jedn_Plan": 43.2, "Koszt_Jedn_Rzecz": 41.8656, "Koszt_Calk_Plan": 90720, "Koszt_Calk_Rzecz": 87917.76, "Odchylenie_Calk_PLN": -2802.24000000001, "Odchylenie_Cenowe_PLN": -1794.24, "Odchylenie_Zuzycia_PLN": -1008, "Nr_Kwartalu": 2}, {"Okres": "2026-Q3", "Zaklad": "Mielec", "ID_Produktu": "PRD-08", "ID_Materialu": "MAT-12", "Norma_Plan_JM": 1, "Zuzycie_Rzecz_JM": 0.99, "Cena_Rzecz_PLN": 377.3, "Produkcja_Rzecz_Szt": 2000, "Koszt_Jedn_Plan": 385, "Koszt_Jedn_Rzecz": 373.527, "Koszt_Calk_Plan": 770000, "Koszt_Calk_Rzecz": 747054, "Odchylenie_Calk_PLN": -22946, "Odchylenie_Cenowe_PLN": -15246, "Odchylenie_Zuzycia_PLN": -7700.00000000001, "Nr_Kwartalu": 3}, {"Okres": "2026-Q3", "Zaklad": "Mielec", "ID_Produktu": "PRD-08", "ID_Materialu": "MAT-07", "Norma_Plan_JM": 0.65, "Zuzycie_Rzecz_JM": 0.66, "Cena_Rzecz_PLN": 103.55, "Produkcja_Rzecz_Szt": 2000, "Koszt_Jedn_Plan": 61.75, "Koszt_Jedn_Rzecz": 68.343, "Koszt_Calk_Plan": 123500, "Koszt_Calk_Rzecz": 136686, "Odchylenie_Calk_PLN": 13186, "Odchylenie_Cenowe_PLN": 11286, "Odchylenie_Zuzycia_PLN": 1900, "Nr_Kwartalu": 3}, {"Okres": "2026-Q3", "Zaklad": "Mielec", "ID_Produktu": "PRD-08", "ID_Materialu": "MAT-05", "Norma_Plan_JM": 1.8, "Zuzycie_Rzecz_JM": 1.78, "Cena_Rzecz_PLN": 23.52, "Produkcja_Rzecz_Szt": 2000, "Koszt_Jedn_Plan": 43.2, "Koszt_Jedn_Rzecz": 41.8656, "Koszt_Calk_Plan": 86400, "Koszt_Calk_Rzecz": 83731.2, "Odchylenie_Calk_PLN": -2668.8, "Odchylenie_Cenowe_PLN": -1708.8, "Odchylenie_Zuzycia_PLN": -960.000000000001, "Nr_Kwartalu": 3}, {"Okres": "2026-Q4", "Zaklad": "Mielec", "ID_Produktu": "PRD-08", "ID_Materialu": "MAT-12", "Norma_Plan_JM": 1, "Zuzycie_Rzecz_JM": 0.99, "Cena_Rzecz_PLN": 373.45, "Produkcja_Rzecz_Szt": 1650, "Koszt_Jedn_Plan": 385, "Koszt_Jedn_Rzecz": 369.7155, "Koszt_Calk_Plan": 635250, "Koszt_Calk_Rzecz": 610030.575, "Odchylenie_Calk_PLN": -25219.425, "Odchylenie_Cenowe_PLN": -18866.925, "Odchylenie_Zuzycia_PLN": -6352.50000000001, "Nr_Kwartalu": 4}, {"Okres": "2026-Q4", "Zaklad": "Mielec", "ID_Produktu": "PRD-08", "ID_Materialu": "MAT-07", "Norma_Plan_JM": 0.65, "Zuzycie_Rzecz_JM": 0.66, "Cena_Rzecz_PLN": 100.7, "Produkcja_Rzecz_Szt": 1650, "Koszt_Jedn_Plan": 61.75, "Koszt_Jedn_Rzecz": 66.462, "Koszt_Calk_Plan": 101887.5, "Koszt_Calk_Rzecz": 109662.3, "Odchylenie_Calk_PLN": 7774.8, "Odchylenie_Cenowe_PLN": 6207.3, "Odchylenie_Zuzycia_PLN": 1567.5, "Nr_Kwartalu": 4}, {"Okres": "2026-Q4", "Zaklad": "Mielec", "ID_Produktu": "PRD-08", "ID_Materialu": "MAT-05", "Norma_Plan_JM": 1.8, "Zuzycie_Rzecz_JM": 1.78, "Cena_Rzecz_PLN": 23.28, "Produkcja_Rzecz_Szt": 1650, "Koszt_Jedn_Plan": 43.2, "Koszt_Jedn_Rzecz": 41.4384, "Koszt_Calk_Plan": 71280, "Koszt_Calk_Rzecz": 68373.36, "Odchylenie_Calk_PLN": -2906.64, "Odchylenie_Cenowe_PLN": -2114.64, "Odchylenie_Zuzycia_PLN": -792.000000000001, "Nr_Kwartalu": 4}], "savingsSteps": [0.5, 0.55, 0.6, 0.65, 0.7, 0.75, 0.8, 0.85, 0.9, 0.95, 1, 1.05, 1.1, 1.15], "variants": [{"ID_Wariantu": "WAR-01", "ID_Materialu_Bazowego": "MAT-01", "ID_Produktu_Docelowego": "PRD-01", "Proponowany_Zamiennik": "Drewno sosnowe klejone na mikrowczepy (klasa B+)", "Nowy_Dostawca": "Tartak Bieszczady", "Cena_Zamiennika_PLN": 25.4, "Norma_Zamiennika_JM": 4.25, "Koszt_Wdrozenia_CAPEX_PLN": 115000, "Uwagi_Techniczne": "Szybki zwrot, wymagane testy lakierowania", "Koszt_Obecny_Jedn_PLN": 130.991762230216, "Koszt_Nowy_Jedn_PLN": 107.95, "Oszczednosc_Jedn_PLN": 23.0417622302159, "Plan_Produkcji_Szt_Rok": 14000, "Oszczednosc_Roczna_PLN": 322584.671223022, "Payback_Miesiace": 4.2779466078409, "Rekomendacja": "WDROŻYĆ (Priorytet)"}, {"ID_Wariantu": "WAR-04", "ID_Materialu_Bazowego": "MAT-10", "ID_Produktu_Docelowego": "PRD-05", "Proponowany_Zamiennik": "Drabinka sosnowo-bukowa zoptymalizowana (nowy tartak)", "Nowy_Dostawca": "DrewCarpathia", "Cena_Zamiennika_PLN": 156, "Norma_Zamiennika_JM": 1, "Koszt_Wdrozenia_CAPEX_PLN": 180000, "Uwagi_Techniczne": "Konieczna zmiana szablonów wiercenia", "Koszt_Obecny_Jedn_PLN": 183.293683229814, "Koszt_Nowy_Jedn_PLN": 156, "Oszczednosc_Jedn_PLN": 27.2936832298137, "Plan_Produkcji_Szt_Rok": 16000, "Oszczednosc_Roczna_PLN": 436698.931677019, "Payback_Miesiace": 4.94619941410237, "Rekomendacja": "WDROŻYĆ (Priorytet)"}, {"ID_Wariantu": "WAR-02", "ID_Materialu_Bazowego": "MAT-07", "ID_Produktu_Docelowego": "PRD-01", "Proponowany_Zamiennik": "Oblachowanie aluminiowe powlekane poliestrem (dostawca PL)", "Nowy_Dostawca": "AluPolska Sp. z o.o.", "Cena_Zamiennika_PLN": 86, "Norma_Zamiennika_JM": 1, "Koszt_Wdrozenia_CAPEX_PLN": 145000, "Uwagi_Techniczne": "Wymiana wykrojników na prasie", "Koszt_Obecny_Jedn_PLN": 101.590778776978, "Koszt_Nowy_Jedn_PLN": 86, "Oszczednosc_Jedn_PLN": 15.5907787769784, "Plan_Produkcji_Szt_Rok": 14000, "Oszczednosc_Roczna_PLN": 218270.902877698, "Payback_Miesiace": 7.97174509776488, "Rekomendacja": "WDROŻYĆ (Priorytet)"}, {"ID_Wariantu": "WAR-03", "ID_Materialu_Bazowego": "MAT-03", "ID_Produktu_Docelowego": "PRD-02", "Proponowany_Zamiennik": "Pakiet 3-szybowy z ciepłą ramką kompozytową", "Nowy_Dostawca": "GlasTech S.A.", "Cena_Zamiennika_PLN": 295, "Norma_Zamiennika_JM": 1, "Koszt_Wdrozenia_CAPEX_PLN": 195000, "Uwagi_Techniczne": "Wymagana certyfikacja termiczna ITB", "Koszt_Obecny_Jedn_PLN": 323.424074257426, "Koszt_Nowy_Jedn_PLN": 295, "Oszczednosc_Jedn_PLN": 28.4240742574257, "Plan_Produkcji_Szt_Rok": 10000, "Oszczednosc_Roczna_PLN": 284240.742574257, "Payback_Miesiace": 8.23245808749138, "Rekomendacja": "WDROŻYĆ (Priorytet)"}, {"ID_Wariantu": "WAR-05", "ID_Materialu_Bazowego": "MAT-04", "ID_Produktu_Docelowego": "PRD-03", "Proponowany_Zamiennik": "Pakiet 4-szybowy z cieńszym szkłem hartowanym 3 mm", "Nowy_Dostawca": "EuroGlass CZ", "Cena_Zamiennika_PLN": 435, "Norma_Zamiennika_JM": 1, "Koszt_Wdrozenia_CAPEX_PLN": 340000, "Uwagi_Techniczne": "Wysoki CAPEX na badania akustyczne i statyczne", "Koszt_Obecny_Jedn_PLN": 483.474066115702, "Koszt_Nowy_Jedn_PLN": 435, "Oszczednosc_Jedn_PLN": 48.4740661157025, "Plan_Produkcji_Szt_Rok": 6000, "Oszczednosc_Roczna_PLN": 290844.396694215, "Payback_Miesiace": 14.0281196625204, "Rekomendacja": "WARUNKOWO (Negocjuj cenę/CAPEX)"}, {"ID_Wariantu": "WAR-07", "ID_Materialu_Bazowego": "MAT-08", "ID_Produktu_Docelowego": "PRD-07", "Proponowany_Zamiennik": "Uszczelka TPE zgrzewalna w narożach", "Nowy_Dostawca": "PolySeal Sp. z o.o.", "Cena_Zamiennika_PLN": 3.7, "Norma_Zamiennika_JM": 5.2, "Koszt_Wdrozenia_CAPEX_PLN": 95000, "Uwagi_Techniczne": "Niska oszczędność jednostkowa przy długim zwrocie", "Koszt_Obecny_Jedn_PLN": 22.6070111111111, "Koszt_Nowy_Jedn_PLN": 19.24, "Oszczednosc_Jedn_PLN": 3.36701111111111, "Plan_Produkcji_Szt_Rok": 20000, "Oszczednosc_Roczna_PLN": 67340.2222222222, "Payback_Miesiace": 16.9289610633896, "Rekomendacja": "WARUNKOWO (Negocjuj cenę/CAPEX)"}, {"ID_Wariantu": "WAR-06", "ID_Materialu_Bazowego": "MAT-12", "ID_Produktu_Docelowego": "PRD-08", "Proponowany_Zamiennik": "Tkanina markizowa poliestrowa PVC-free + moduł PV Gen2", "Nowy_Dostawca": "SolarFabrics PL", "Cena_Zamiennika_PLN": 360, "Norma_Zamiennika_JM": 1, "Koszt_Wdrozenia_CAPEX_PLN": 260000, "Uwagi_Techniczne": "Wymagane testy odporności UV (1000h)", "Koszt_Obecny_Jedn_PLN": 375.496701342282, "Koszt_Nowy_Jedn_PLN": 360, "Oszczednosc_Jedn_PLN": 15.4967013422819, "Plan_Produkcji_Szt_Rok": 7500, "Oszczednosc_Roczna_PLN": 116225.260067114, "Payback_Miesiace": 26.8444226168938, "Rekomendacja": "ODRZUCIĆ (Zbyt długi zwrot)"}]};
+
+  // Lookup maps from relational model
+  const matMap = Object.fromEntries(RAW_DATA.materials.map(m => [m.ID_Materialu, m]));
+  const prdMap = Object.fromEntries(RAW_DATA.products.map(p => [p.ID_Produktu, p]));
+
+  // Enriched fact rows (Star Schema join)
+  const factRows = RAW_DATA.factBom.map(r => {
+    const m = matMap[r.ID_Materialu] || {};
+    const p = prdMap[r.ID_Produktu] || {};
+    return {
+      ...r,
+      Grupa_Materialowa: m.Grupa_Materialowa || "",
+      Nazwa_Materialu: m.Nazwa_Materialu || "",
+      Nazwa_Produktu: p.Nazwa_Produktu || "",
+      Kategoria: p.Kategoria || ""
+    };
+  });
+
+  // Enriched variants rows (joined to Dim_Produkty and Dim_Materialy)
+  const variantRows = RAW_DATA.variants.map(v => {
+    const m = matMap[v.ID_Materialu_Bazowego] || {};
+    const p = prdMap[v.ID_Produktu_Docelowego] || {};
+    return {
+      ...v,
+      Nazwa_Produktu: p.Nazwa_Produktu || "",
+      Grupa_Materialowa: m.Grupa_Materialowa || ""
+    };
+  });
+
+  // Total BOM deviation (used in Page 2 "Odchylenie po wdrożeniu")
+  const TOTAL_BOM_DEVIATION = factRows.reduce((s, r) => s + r.Odchylenie_Calk_PLN, 0);
+
+  // Cheapest available variant per (ID_Produktu, ID_Materialu) and per product for Page 3 Simulator
+  const cheapestVariantByProdMat = new Map();
+  const variantsByProduct = new Map();
+  for (const v of variantRows) {
+    const key = v.ID_Produktu_Docelowego + "|" + v.ID_Materialu_Bazowego;
+    const prev = cheapestVariantByProdMat.get(key);
+    if (!prev || v.Koszt_Nowy_Jedn_PLN < prev.Koszt_Nowy_Jedn_PLN) {
+      cheapestVariantByProdMat.set(key, v);
+    }
+  }
+  for (const v of cheapestVariantByProdMat.values()) {
+    if (!variantsByProduct.has(v.ID_Produktu_Docelowego)) {
+      variantsByProduct.set(v.ID_Produktu_Docelowego, []);
+    }
+    variantsByProduct.get(v.ID_Produktu_Docelowego).push(v);
+  }
+  for (const arr of variantsByProduct.values()) {
+    arr.sort((a, b) => a.ID_Wariantu.localeCompare(b.ID_Wariantu, "pl"));
+  }
+
+  // Baseline group costs ordered descending
+  const simGroupList = (() => {
+    const agg = new Map();
+    for (const r of factRows) {
+      agg.set(r.Grupa_Materialowa, (agg.get(r.Grupa_Materialowa) || 0) + r.Koszt_Calk_Rzecz);
+    }
+    return [...agg.entries()]
+      .sort((a, b) => b[1] - a[1])
+      .map(([grupa, baseCost]) => ({ grupa, baseCost }));
+  })();
+
+  const defaultSelectedSimProducts = new Set(variantsByProduct.keys());
+
+  // State
+  const state = {
+    activePage: "page1",
+    // Page 1 slicers (empty Set = Wszystkie)
+    slicers: {
+      kategoria: new Set(),
+      grupa: new Set(),
+      okres: new Set()
+    },
+    // Page 1 cross-filters
+    crossP1: {
+      grupa: null,
+      okres: null,
+      produktId: null
+    },
+    p1Sort: { col: "odchPln", dir: "desc" },
+    alertThresholdPct: 5,
+    wfMode: "materials",
+    // Page 2 state
+    whatIfPct: 100,
+    crossP2: {
+      variantId: null,
+      rekomendacja: null
+    },
+    p2Sort: { col: "id", dir: "asc" },
+    // Page 3 Simulator state
+    sim: {
+      priceDelta: Object.fromEntries(simGroupList.map(g => [g.grupa, 0])),
+      useCheapestVariant: false,
+      selectedProducts: new Set(defaultSelectedSimProducts)
+    },
+    p3Sort: { col: "diff", dir: "asc" }
+  };
+
+  // Polish number formatters matching Power BI
+  function fmtInt(n) {
+    const rounded = Math.round(n);
+    const sign = rounded < 0 ? "-" : "";
+    const absStr = Math.abs(rounded).toString().replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+    return sign + absStr;
+  }
+
+  function fmtPln(n) {
+    return fmtInt(n) + " zł";
+  }
+
+  function fmtSignedPln(n) {
+    const rounded = Math.round(n);
+    if (rounded > 0) return "+" + fmtPln(rounded);
+    return fmtPln(rounded);
+  }
+
+  function fmtPct(ratio, decimals = 1) {
+    if (!isFinite(ratio)) return "—";
+    const val = (ratio * 100).toFixed(decimals).replace(".", ",");
+    return val + "%";
+  }
+
+  function fmtDec(n, decimals = 1) {
+    if (!isFinite(n)) return "—";
+    return n.toFixed(decimals).replace(".", ",");
+  }
+
+  function fmtAxisShort(n) {
+    const abs = Math.abs(n);
+    if (abs >= 1000000) {
+      return (n / 1000000).toFixed(1).replace(".", ",") + " mln";
+    }
+    if (abs === 0) return "0 tys.";
+    return fmtInt(n / 1000) + " tys.";
+  }
+
+  function fmtAxisMln(n) {
+    return (n / 1000000).toFixed(1).replace(".", ",") + " mln";
+  }
+
+  // Tooltip helpers
+  const tooltipEl = document.getElementById("tooltip");
+  function showTooltip(evt, title, rows) {
+    let html = `<div class="tt-title">${escapeHtml(title)}</div>`;
+    for (const [k, v] of rows) {
+      html += `<div class="tt-row"><span class="tt-key">${escapeHtml(k)}</span><span class="tt-val">${escapeHtml(v)}</span></div>`;
+    }
+    tooltipEl.innerHTML = html;
+    tooltipEl.style.display = "block";
+    moveTooltip(evt);
+  }
+
+  function moveTooltip(evt) {
+    const pad = 14;
+    const rect = tooltipEl.getBoundingClientRect();
+    let x = evt.clientX + pad;
+    let y = evt.clientY + pad;
+    if (x + rect.width > window.innerWidth - 8) x = evt.clientX - rect.width - pad;
+    if (y + rect.height > window.innerHeight - 8) y = evt.clientY - rect.height - pad;
+    tooltipEl.style.left = x + "px";
+    tooltipEl.style.top = y + "px";
+  }
+
+  function hideTooltip() {
+    tooltipEl.style.display = "none";
+  }
+
+  function escapeHtml(str) {
+    return String(str)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  // Slicer setup
+  const slicerOptions = {
+    kategoria: [...new Set(RAW_DATA.products.map(p => p.Kategoria))].sort((a, b) => a.localeCompare(b, "pl")),
+    grupa: [...new Set(RAW_DATA.materials.map(m => m.Grupa_Materialowa))].sort((a, b) => a.localeCompare(b, "pl")),
+    okres: [...new Set(factRows.map(r => r.Okres))].sort()
+  };
+
+  function buildSlicers() {
+    document.querySelectorAll(".slicer-group").forEach(group => {
+      const key = group.dataset.slicer;
+      const btn = group.querySelector(".slicer-btn");
+      const menu = group.querySelector(".slicer-menu");
+
+      function renderMenu() {
+        const selected = state.slicers[key];
+        const allChecked = selected.size === 0;
+        let html = `<label class="slicer-option">
+          <input type="checkbox" data-val="__ALL__" ${allChecked ? "checked" : ""}/>
+          <span>Wszystkie</span>
+        </label>`;
+        for (const opt of slicerOptions[key]) {
+          const chk = selected.has(opt) ? "checked" : "";
+          html += `<label class="slicer-option">
+            <input type="checkbox" data-val="${escapeHtml(opt)}" ${chk}/>
+            <span>${escapeHtml(opt)}</span>
+          </label>`;
+        }
+        menu.innerHTML = html;
+
+        const txt = group.querySelector(".slicer-text");
+        if (selected.size === 0) {
+          txt.textContent = "Wszystkie";
+          btn.classList.remove("filtered");
+        } else if (selected.size === 1) {
+          txt.textContent = [...selected][0];
+          btn.classList.add("filtered");
+        } else {
+          txt.textContent = `Wybrano (${selected.size})`;
+          btn.classList.add("filtered");
+        }
+
+        menu.querySelectorAll("input[type='checkbox']").forEach(cb => {
+          cb.addEventListener("change", () => {
+            const val = cb.dataset.val;
+            if (val === "__ALL__") {
+              selected.clear();
+            } else {
+              if (cb.checked) selected.add(val);
+              else selected.delete(val);
+            }
+            renderMenu();
+            renderPage1();
+            updateFilterBadge();
+          });
+        });
+      }
+
+      btn.addEventListener("click", evt => {
+        evt.stopPropagation();
+        const isOpen = menu.classList.contains("open");
+        document.querySelectorAll(".slicer-menu.open").forEach(m => m.classList.remove("open"));
+        if (!isOpen) menu.classList.add("open");
+      });
+
+      menu.addEventListener("click", evt => evt.stopPropagation());
+      group._renderMenu = renderMenu;
+      renderMenu();
+    });
+
+    document.addEventListener("click", () => {
+      document.querySelectorAll(".slicer-menu.open").forEach(m => m.classList.remove("open"));
+    });
+  }
+
+  // Filter helpers for Page 1
+  function getP1Rows(excludeCrossKey = null) {
+    return factRows.filter(r => {
+      if (state.slicers.kategoria.size > 0 && !state.slicers.kategoria.has(r.Kategoria)) return false;
+      if (state.slicers.grupa.size > 0 && !state.slicers.grupa.has(r.Grupa_Materialowa)) return false;
+      if (state.slicers.okres.size > 0 && !state.slicers.okres.has(r.Okres)) return false;
+      if (excludeCrossKey !== "grupa" && state.crossP1.grupa && r.Grupa_Materialowa !== state.crossP1.grupa) return false;
+      if (excludeCrossKey !== "okres" && state.crossP1.okres && r.Okres !== state.crossP1.okres) return false;
+      if (excludeCrossKey !== "produktId" && state.crossP1.produktId && r.ID_Produktu !== state.crossP1.produktId) return false;
+      return true;
+    });
+  }
+
+  function niceBounds(minVal, maxVal, desiredTicks = 4) {
+    let lo = Math.min(0, minVal);
+    let hi = Math.max(0, maxVal);
+    if (lo === 0 && hi === 0) hi = 100000;
+    const span = hi - lo;
+    const rawStep = span / desiredTicks;
+    const mag = Math.pow(10, Math.floor(Math.log10(rawStep)));
+    const norm = rawStep / mag;
+    let step;
+    if (norm <= 1) step = 1 * mag;
+    else if (norm <= 2) step = 2 * mag;
+    else if (norm <= 2.5) step = 2.5 * mag;
+    else if (norm <= 5) step = 5 * mag;
+    else step = 10 * mag;
+
+    const niceLo = Math.floor(lo / step) * step;
+    const niceHi = Math.ceil(hi / step) * step;
+    const ticks = [];
+    for (let v = niceLo; v <= niceHi + step * 0.001; v += step) {
+      ticks.push(Math.round(v));
+    }
+    return { lo: niceLo, hi: niceHi, ticks };
+  }
+
+  function renderPage1() {
+    // 1. KPI Cards (full active filters + cross-filters)
+    const rowsAll = getP1Rows(null);
+    const plan = rowsAll.reduce((s, r) => s + r.Koszt_Calk_Plan, 0);
+    const rzecz = rowsAll.reduce((s, r) => s + r.Koszt_Calk_Rzecz, 0);
+    const odch = rowsAll.reduce((s, r) => s + r.Odchylenie_Calk_PLN, 0);
+    const cen = rowsAll.reduce((s, r) => s + r.Odchylenie_Cenowe_PLN, 0);
+
+    document.getElementById("kpiPlan").textContent = fmtPln(plan);
+    document.getElementById("kpiRzecz").textContent = fmtPln(rzecz);
+    document.getElementById("kpiOdchPln").textContent = fmtPln(odch);
+    document.getElementById("kpiOdchPct").textContent = plan !== 0 ? fmtPct(odch / plan, 1) : "—";
+    document.getElementById("kpiUdzCenPct").textContent = odch !== 0 ? fmtPct(cen / odch, 1) : "—";
+
+    // 2. Bar Chart (Dekompozycja odchyleń wg grupy materiałowej)
+    renderBarChart();
+
+    // 3. Line Chart (Dynamika odchylenia całkowitego w kwartałach)
+    renderLineChart();
+
+    // 4. Table
+    renderP1Table();
+
+    // 5. Urgent Verification List
+    renderUrgentList();
+
+    // 6. Waterfall Chart
+    renderWaterfallChart();
+  }
+
+  function renderBarChart() {
+    const svg = document.getElementById("barChartSvg");
+    const rows = getP1Rows("grupa");
+
+    const grpAgg = new Map();
+    for (const r of rows) {
+      if (!grpAgg.has(r.Grupa_Materialowa)) {
+        grpAgg.set(r.Grupa_Materialowa, { grupa: r.Grupa_Materialowa, cenowe: 0, zuzycia: 0, calk: 0 });
+      }
+      const g = grpAgg.get(r.Grupa_Materialowa);
+      g.cenowe += r.Odchylenie_Cenowe_PLN;
+      g.zuzycia += r.Odchylenie_Zuzycia_PLN;
+      g.calk += r.Odchylenie_Calk_PLN;
+    }
+
+    const items = [...grpAgg.values()].sort((a, b) => b.cenowe - a.cenowe);
+    const W = 680, H = 220;
+    const padL = 60, padR = 14, padT = 16, padB = 32;
+    const plotW = W - padL - padR;
+    const plotH = H - padT - padB;
+
+    if (items.length === 0) {
+      svg.innerHTML = `<text x="${W/2}" y="${H/2}" text-anchor="middle" fill="#605E5C" font-size="13">Brak danych dla wybranych filtrów</text>`;
+      return;
+    }
+
+    const vals = items.flatMap(d => [d.cenowe, d.zuzycia]);
+    const minV = Math.min(0, ...vals);
+    const maxV = Math.max(0, ...vals);
+    const bounds = niceBounds(minV, maxV, 3);
+    const yScale = v => padT + ((bounds.hi - v) / (bounds.hi - bounds.lo || 1)) * plotH;
+    const yZero = yScale(0);
+
+    let out = "";
+    // Gridlines & Y labels
+    for (const t of bounds.ticks) {
+      const y = yScale(t);
+      const isZero = t === 0;
+      out += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="${isZero ? "#D2D0CE" : "#ECEBE9"}" stroke-width="1" stroke-dasharray="${isZero ? "" : "2 2"}" />`;
+      out += `<text x="${padL - 8}" y="${y + 4}" text-anchor="end" fill="#605E5C" font-size="11">${escapeHtml(fmtAxisShort(t))}</text>`;
+    }
+
+    const slotW = plotW / items.length;
+    const barW = Math.min(28, slotW * 0.23);
+    const gap = Math.min(8, barW * 0.25);
+
+    items.forEach((d, i) => {
+      const cx = padL + slotW * (i + 0.5);
+      const isActive = !state.crossP1.grupa || state.crossP1.grupa === d.grupa;
+      const opacity = isActive ? 1 : 0.26;
+
+      const x1 = cx - barW - gap / 2;
+      const y1 = d.cenowe >= 0 ? yScale(d.cenowe) : yZero;
+      const h1 = Math.max(1.5, Math.abs(yScale(d.cenowe) - yZero));
+
+      const x2 = cx + gap / 2;
+      const y2 = d.zuzycia >= 0 ? yScale(d.zuzycia) : yZero;
+      const h2 = Math.max(1.5, Math.abs(yScale(d.zuzycia) - yZero));
+
+      out += `<g class="bar-group" data-grupa="${escapeHtml(d.grupa)}" style="opacity:${opacity}">
+        <rect x="${padL + slotW * i}" y="${padT}" width="${slotW}" height="${plotH + 26}" fill="transparent"/>
+        <rect x="${x1}" y="${y1}" width="${barW}" height="${h1}" fill="#118DFF" rx="1"/>
+        <rect x="${x2}" y="${y2}" width="${barW}" height="${h2}" fill="#12239E" rx="1"/>
+        <text x="${cx}" y="${H - 10}" text-anchor="middle" fill="#605E5C" font-size="11" font-weight="${state.crossP1.grupa === d.grupa ? "600" : "400"}">${escapeHtml(d.grupa)}</text>
+      </g>`;
+    });
+
+    svg.innerHTML = out;
+
+    svg.querySelectorAll(".bar-group").forEach(g => {
+      const grupa = g.dataset.grupa;
+      const item = items.find(x => x.grupa === grupa);
+      g.addEventListener("mouseenter", evt => {
+        showTooltip(evt, grupa, [
+          ["Odchylenie cenowe", fmtPln(item.cenowe)],
+          ["Odchylenie zużycia", fmtPln(item.zuzycia)],
+          ["Odchylenie całkowite", fmtPln(item.calk)]
+        ]);
+      });
+      g.addEventListener("mousemove", moveTooltip);
+      g.addEventListener("mouseleave", hideTooltip);
+      g.addEventListener("click", () => {
+        state.crossP1.grupa = state.crossP1.grupa === grupa ? null : grupa;
+        renderPage1();
+        updateFilterBadge();
+      });
+    });
+  }
+
+  function catmullRomPath(pts) {
+    if (pts.length === 0) return "";
+    if (pts.length === 1) return `M ${pts[0].x} ${pts[0].y}`;
+    if (pts.length === 2) return `M ${pts[0].x} ${pts[0].y} L ${pts[1].x} ${pts[1].y}`;
+    let d = `M ${pts[0].x} ${pts[0].y}`;
+    const tension = 0.5;
+    for (let i = 0; i < pts.length - 1; i++) {
+      const p0 = pts[Math.max(0, i - 1)];
+      const p1 = pts[i];
+      const p2 = pts[i + 1];
+      const p3 = pts[Math.min(pts.length - 1, i + 2)];
+      const cp1x = p1.x + ((p2.x - p0.x) / 6) * (tension * 2);
+      const cp1y = p1.y + ((p2.y - p0.y) / 6) * (tension * 2);
+      const cp2x = p2.x - ((p3.x - p1.x) / 6) * (tension * 2);
+      const cp2y = p2.y - ((p3.y - p1.y) / 6) * (tension * 2);
+      d += ` C ${cp1x.toFixed(2)} ${cp1y.toFixed(2)}, ${cp2x.toFixed(2)} ${cp2y.toFixed(2)}, ${p2.x.toFixed(2)} ${p2.y.toFixed(2)}`;
+    }
+    return d;
+  }
+
+  function renderLineChart() {
+    const svg = document.getElementById("lineChartSvg");
+    const rows = getP1Rows("okres");
+
+    const okAgg = new Map();
+    for (const r of rows) {
+      okAgg.set(r.Okres, (okAgg.get(r.Okres) || 0) + r.Odchylenie_Calk_PLN);
+    }
+
+    const items = [...okAgg.entries()]
+      .sort((a, b) => a[0].localeCompare(b[0]))
+      .map(([okres, val]) => ({ okres, val }));
+
+    const W = 680, H = 244;
+    const padL = 62, padR = 32, padT = 26, padB = 32;
+    const plotW = W - padL - padR;
+    const plotH = H - padT - padB;
+
+    if (items.length === 0) {
+      svg.innerHTML = `<text x="${W/2}" y="${H/2}" text-anchor="middle" fill="#605E5C" font-size="13">Brak danych dla wybranych filtrów</text>`;
+      return;
+    }
+
+    const vals = items.map(d => d.val);
+    let minV = Math.min(...vals);
+    let maxV = Math.max(...vals);
+    if (minV === maxV) {
+      minV = minV > 0 ? 0 : minV - 50000;
+      maxV = maxV === 0 ? 100000 : maxV * 1.2;
+    }
+    // Match PBI nice auto-scale around data range
+    const rawRange = maxV - minV;
+    const step = rawRange <= 150000 ? 50000 : 100000;
+    const niceLo = Math.floor((minV - rawRange * 0.08) / step) * step;
+    const niceHi = Math.ceil((maxV + rawRange * 0.12) / step) * step;
+    const ticks = [];
+    for (let v = niceLo; v <= niceHi + 1; v += step) ticks.push(Math.round(v));
+
+    const yScale = v => padT + ((niceHi - v) / (niceHi - niceLo || 1)) * plotH;
+
+    let out = "";
+    for (const t of ticks) {
+      const y = yScale(t);
+      out += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="#ECEBE9" stroke-width="1" stroke-dasharray="2 2"/>`;
+      out += `<text x="${padL - 10}" y="${y + 4}" text-anchor="end" fill="#605E5C" font-size="11">${escapeHtml(fmtAxisShort(t))}</text>`;
+    }
+
+    const pts = items.map((d, i) => {
+      const x = items.length === 1 ? padL + plotW / 2 : padL + (plotW * (i + 0.18)) / (items.length - 1 + 0.36);
+      const y = yScale(d.val);
+      return { ...d, x, y };
+    });
+
+    const pathD = catmullRomPath(pts);
+    if (pts.length > 1) {
+      out += `<path d="${pathD}" fill="none" stroke="#118DFF" stroke-width="2.5" stroke-linecap="round"/>`;
+    }
+
+    pts.forEach((p, idx) => {
+      const isSelected = state.crossP1.okres === p.okres;
+      const isActive = !state.crossP1.okres || isSelected;
+      const opacity = isActive ? 1 : 0.28;
+      // Label placement: avoid clipping near bottom if last point drops steeply
+      const placeBelow = idx === pts.length - 1 && pts.length > 1 && p.y > pts[idx - 1].y + 40 && p.y < H - padB - 20;
+      const lblY = placeBelow ? p.y + 18 : p.y - 10;
+
+      out += `<g class="line-point-group" data-okres="${escapeHtml(p.okres)}" style="opacity:${opacity}">
+        <circle cx="${p.x}" cy="${p.y}" r="${isSelected ? 6 : 4}" fill="${isSelected ? "#118DFF" : "#FFFFFF"}" stroke="#118DFF" stroke-width="2"/>
+        <circle cx="${p.x}" cy="${p.y}" r="18" fill="transparent"/>
+        <text x="${p.x}" y="${lblY}" text-anchor="middle" fill="#605E5C" font-size="11" font-weight="${isSelected ? "600" : "400"}">${escapeHtml(fmtAxisShort(p.val))}</text>
+        <text x="${p.x}" y="${H - 10}" text-anchor="middle" fill="#605E5C" font-size="11" font-weight="${isSelected ? "600" : "400"}">${escapeHtml(p.okres)}</text>
+      </g>`;
+    });
+
+    svg.innerHTML = out;
+
+    svg.querySelectorAll(".line-point-group").forEach(g => {
+      const okres = g.dataset.okres;
+      const pt = pts.find(x => x.okres === okres);
+      g.addEventListener("mouseenter", evt => {
+        showTooltip(evt, okres, [["Odchylenie całkowite", fmtPln(pt.val)]]);
+      });
+      g.addEventListener("mousemove", moveTooltip);
+      g.addEventListener("mouseleave", hideTooltip);
+      g.addEventListener("click", () => {
+        state.crossP1.okres = state.crossP1.okres === okres ? null : okres;
+        renderPage1();
+        updateFilterBadge();
+      });
+    });
+  }
+
+  function renderP1Table() {
+    const rows = getP1Rows("produktId");
+    const byProd = new Map();
+    let grandRzecz = 0;
+    let grandPlan = 0;
+    let grandOdch = 0;
+
+    for (const r of rows) {
+      if (!byProd.has(r.ID_Produktu)) {
+        byProd.set(r.ID_Produktu, {
+          id: r.ID_Produktu,
+          name: r.Nazwa_Produktu,
+          kosztRzecz: 0,
+          kosztPlan: 0,
+          odchPln: 0
+        });
+      }
+      const p = byProd.get(r.ID_Produktu);
+      p.kosztRzecz += r.Koszt_Calk_Rzecz;
+      p.kosztPlan += r.Koszt_Calk_Plan;
+      p.odchPln += r.Odchylenie_Calk_PLN;
+      grandRzecz += r.Koszt_Calk_Rzecz;
+      grandPlan += r.Koszt_Calk_Plan;
+      grandOdch += r.Odchylenie_Calk_PLN;
+    }
+
+    const list = [...byProd.values()].map(p => ({
+      ...p,
+      udzial: grandRzecz !== 0 ? p.kosztRzecz / grandRzecz : 0,
+      odchPct: p.kosztPlan !== 0 ? p.odchPln / p.kosztPlan : 0
+    }));
+
+    const { col, dir } = state.p1Sort;
+    list.sort((a, b) => {
+      let cmp = 0;
+      if (col === "name") cmp = a.name.localeCompare(b.name, "pl");
+      else cmp = a[col] - b[col];
+      return dir === "asc" ? cmp : -cmp;
+    });
+
+    // Update sort arrows
+    document.querySelectorAll("#p1Table thead th").forEach(th => {
+      const sp = th.querySelector(".sort-arrow");
+      if (th.dataset.col === col) {
+        sp.innerHTML = dir === "asc" ? "&#9650;" : "&#9660;";
+      } else {
+        sp.innerHTML = "";
+      }
+    });
+
+    // Data bar scaling
+    const minVal = Math.min(0, ...list.map(x => x.odchPln));
+    const maxVal = Math.max(0, ...list.map(x => x.odchPln));
+    const range = maxVal - minVal || 1;
+    const zeroPct = (-minVal / range) * 100;
+
+    const tbody = document.querySelector("#p1Table tbody");
+    if (list.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="5" style="text-align:center;color:#605E5C;padding:16px;">Brak danych dla wybranych filtrów</td></tr>`;
+    } else {
+      tbody.innerHTML = list.map(p => {
+        const isSel = state.crossP1.produktId === p.id;
+        const isDim = state.crossP1.produktId && !isSel;
+        const isAlert = (p.odchPct * 100) > state.alertThresholdPct;
+        const clsParts = [];
+        if (isAlert) clsParts.push("alert-row");
+        if (isSel) clsParts.push("selected");
+        else if (isDim) clsParts.push("dimmed");
+        const cls = clsParts.join(" ");
+
+        let barLeft, barWidth, barCls;
+        if (p.odchPln >= 0) {
+          barCls = "pos";
+          barLeft = zeroPct;
+          barWidth = (p.odchPln / range) * 100;
+        } else {
+          barCls = "neg";
+          barLeft = ((p.odchPln - minVal) / range) * 100;
+          barWidth = (-p.odchPln / range) * 100;
+        }
+
+        return `<tr data-id="${escapeHtml(p.id)}" class="${cls}">
+          <td>${escapeHtml(p.name)}</td>
+          <td class="num">${fmtInt(p.kosztRzecz)}</td>
+          <td class="num">${fmtPct(p.udzial, 1)}</td>
+          <td class="num databar-cell">
+            <div class="databar-track">
+              <div class="databar-fill ${barCls}" style="left:${barLeft.toFixed(2)}%;width:${barWidth.toFixed(2)}%"></div>
+              <div class="databar-zero" style="left:${zeroPct.toFixed(2)}%"></div>
+              <span class="databar-val">${fmtInt(p.odchPln)}</span>
+            </div>
+          </td>
+          <td class="num ${isAlert ? "alert-pct-cell" : ""}">${fmtPct(p.odchPct, 1)}</td>
+        </tr>`;
+      }).join("");
+
+      tbody.querySelectorAll("tr").forEach(tr => {
+        tr.addEventListener("click", () => {
+          const id = tr.dataset.id;
+          state.crossP1.produktId = state.crossP1.produktId === id ? null : id;
+          renderPage1();
+          updateFilterBadge();
+        });
+      });
+    }
+
+    const tfoot = document.querySelector("#p1Table tfoot");
+    const grandPct = grandPlan !== 0 ? grandOdch / grandPlan : 0;
+    tfoot.innerHTML = `<tr>
+      <td>Suma</td>
+      <td class="num">${fmtInt(grandRzecz)}</td>
+      <td class="num">${list.length ? "100,0%" : "0,0%"}</td>
+      <td class="num">${fmtInt(grandOdch)}</td>
+      <td class="num">${fmtPct(grandPct, 1)}</td>
+    </tr>`;
+  }
+
+  let currentUrgentItems = [];
+
+  function renderUrgentList() {
+    const rows = getP1Rows(null);
+    const thr = state.alertThresholdPct;
+
+    const byProd = new Map();
+    const byMat = new Map();
+
+    for (const r of rows) {
+      if (!byProd.has(r.ID_Produktu)) {
+        byProd.set(r.ID_Produktu, {
+          type: "Produkt",
+          id: r.ID_Produktu,
+          name: r.Nazwa_Produktu,
+          group: r.Kategoria,
+          plan: 0,
+          rzecz: 0,
+          odch: 0
+        });
+      }
+      const p = byProd.get(r.ID_Produktu);
+      p.plan += r.Koszt_Calk_Plan;
+      p.rzecz += r.Koszt_Calk_Rzecz;
+      p.odch += r.Odchylenie_Calk_PLN;
+
+      if (!byMat.has(r.ID_Materialu)) {
+        byMat.set(r.ID_Materialu, {
+          type: "Materiał",
+          id: r.ID_Materialu,
+          name: r.Nazwa_Materialu,
+          group: r.Grupa_Materialowa,
+          plan: 0,
+          rzecz: 0,
+          odch: 0
+        });
+      }
+      const m = byMat.get(r.ID_Materialu);
+      m.plan += r.Koszt_Calk_Plan;
+      m.rzecz += r.Koszt_Calk_Rzecz;
+      m.odch += r.Odchylenie_Calk_PLN;
+    }
+
+    const combined = [...byProd.values(), ...byMat.values()]
+      .map(item => ({
+        ...item,
+        odchPctRatio: item.plan !== 0 ? item.odch / item.plan : 0
+      }))
+      .filter(item => (item.odchPctRatio * 100) > thr)
+      .sort((a, b) => b.odchPctRatio - a.odchPctRatio);
+
+    currentUrgentItems = combined;
+    const prdCount = combined.filter(x => x.type === "Produkt").length;
+    const matCount = combined.filter(x => x.type === "Materiał").length;
+
+    const pillEl = document.getElementById("thresholdCountPill");
+    const badgeEl = document.getElementById("urgentBadge");
+    const exportBtn = document.getElementById("exportCsvBtn");
+
+    if (combined.length === 0) {
+      pillEl.textContent = "0 alertów";
+      pillEl.classList.add("ok");
+      badgeEl.textContent = `0 pozycji (> ${fmtDec(thr, 1)}%)`;
+      badgeEl.classList.add("ok");
+      exportBtn.disabled = true;
+    } else {
+      pillEl.textContent = `${combined.length} alertów`;
+      pillEl.classList.remove("ok");
+      badgeEl.textContent = `${combined.length} pozycji (> ${fmtDec(thr, 1)}%): ${prdCount} prod., ${matCount} mat.`;
+      badgeEl.classList.remove("ok");
+      exportBtn.disabled = false;
+    }
+
+    const tbody = document.querySelector("#urgentTable tbody");
+    if (combined.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="8" style="text-align:center;color:#605E5C;padding:12px;">Brak produktów i materiałów przekraczających próg ${fmtDec(thr, 1)}%.</td></tr>`;
+    } else {
+      tbody.innerHTML = combined.map(item => `
+        <tr class="alert-row" style="cursor:default;">
+          <td><span class="type-pill ${item.type === "Produkt" ? "prd" : "mat"}">${escapeHtml(item.type)}</span></td>
+          <td>${escapeHtml(item.id)}</td>
+          <td>${escapeHtml(item.name)}</td>
+          <td>${escapeHtml(item.group)}</td>
+          <td class="num">${fmtInt(item.plan)}</td>
+          <td class="num">${fmtInt(item.rzecz)}</td>
+          <td class="num">${fmtSignedPln(item.odch)}</td>
+          <td class="num alert-pct-cell">${fmtPct(item.odchPctRatio, 1)}</td>
+        </tr>
+      `).join("");
+    }
+  }
+
+  function truncateLabel(str, maxLen) {
+    if (str.length <= maxLen) return str;
+    return str.slice(0, maxLen - 1) + "…";
+  }
+
+  function niceRangeBounds(loVal, hiVal, desiredTicks = 4) {
+    const span = Math.max(1000, hiVal - loVal);
+    const rawStep = span / desiredTicks;
+    const mag = Math.pow(10, Math.floor(Math.log10(rawStep)));
+    const norm = rawStep / mag;
+    let step;
+    if (norm <= 1) step = 1 * mag;
+    else if (norm <= 2) step = 2 * mag;
+    else if (norm <= 2.5) step = 2.5 * mag;
+    else if (norm <= 5) step = 5 * mag;
+    else step = 10 * mag;
+
+    const niceLo = Math.floor(loVal / step) * step;
+    const niceHi = Math.ceil(hiVal / step) * step;
+    const ticks = [];
+    for (let v = niceLo; v <= niceHi + step * 0.001; v += step) {
+      ticks.push(Math.round(v));
+    }
+    return { lo: niceLo, hi: niceHi, ticks };
+  }
+
+  function renderWaterfallChart() {
+    const svg = document.getElementById("waterfallSvg");
+    const noteEl = document.getElementById("wfAxisNote");
+    const rows = getP1Rows(null);
+
+    const W = 1380, H = 285;
+    const padL = 74, padR = 26, padT = 28, padB = 52;
+    const plotW = W - padL - padR;
+    const plotH = H - padT - padB;
+
+    if (rows.length === 0) {
+      svg.innerHTML = `<text x="${W/2}" y="${H/2}" text-anchor="middle" fill="#605E5C" font-size="13">Brak danych dla wybranych filtrów</text>`;
+      noteEl.textContent = "";
+      return;
+    }
+
+    const totalPlan = rows.reduce((s, r) => s + r.Koszt_Calk_Plan, 0);
+    const totalRzecz = rows.reduce((s, r) => s + r.Koszt_Calk_Rzecz, 0);
+
+    // Build intermediate steps based on selected mode
+    const steps = [];
+    if (state.wfMode === "factors") {
+      const cen = rows.reduce((s, r) => s + r.Odchylenie_Cenowe_PLN, 0);
+      const zuz = rows.reduce((s, r) => s + r.Odchylenie_Zuzycia_PLN, 0);
+      steps.push({
+        label: "Odchylenie cenowe",
+        shortLabel: "Odchylenie cenowe",
+        val: cen,
+        cenowe: cen,
+        zuzycia: 0
+      });
+      steps.push({
+        label: "Odchylenie zużycia",
+        shortLabel: "Odchylenie zużycia",
+        val: zuz,
+        cenowe: 0,
+        zuzycia: zuz
+      });
+    } else if (state.wfMode === "products") {
+      const byProd = new Map();
+      for (const r of rows) {
+        if (!byProd.has(r.ID_Produktu)) {
+          byProd.set(r.ID_Produktu, {
+            id: r.ID_Produktu,
+            label: r.Nazwa_Produktu,
+            val: 0,
+            cenowe: 0,
+            zuzycia: 0
+          });
+        }
+        const p = byProd.get(r.ID_Produktu);
+        p.val += r.Odchylenie_Calk_PLN;
+        p.cenowe += r.Odchylenie_Cenowe_PLN;
+        p.zuzycia += r.Odchylenie_Zuzycia_PLN;
+      }
+      const sorted = [...byProd.values()].sort((a, b) => b.val - a.val);
+      const top = sorted.slice(0, 5);
+      const rest = sorted.slice(5);
+      for (const item of top) {
+        steps.push({
+          ...item,
+          shortLabel: truncateLabel(item.label, 20),
+          productId: item.id
+        });
+      }
+      if (rest.length > 0) {
+        steps.push({
+          label: `Pozostałe produkty (${rest.length})`,
+          shortLabel: `Pozostałe (${rest.length})`,
+          val: rest.reduce((s, x) => s + x.val, 0),
+          cenowe: rest.reduce((s, x) => s + x.cenowe, 0),
+          zuzycia: rest.reduce((s, x) => s + x.zuzycia, 0)
+        });
+      }
+    } else {
+      const byMat = new Map();
+      for (const r of rows) {
+        if (!byMat.has(r.ID_Materialu)) {
+          byMat.set(r.ID_Materialu, {
+            id: r.ID_Materialu,
+            label: r.Nazwa_Materialu,
+            grupa: r.Grupa_Materialowa,
+            val: 0,
+            cenowe: 0,
+            zuzycia: 0
+          });
+        }
+        const m = byMat.get(r.ID_Materialu);
+        m.val += r.Odchylenie_Calk_PLN;
+        m.cenowe += r.Odchylenie_Cenowe_PLN;
+        m.zuzycia += r.Odchylenie_Zuzycia_PLN;
+      }
+      const sorted = [...byMat.values()].sort((a, b) => b.val - a.val);
+      const top = sorted.slice(0, 5);
+      const rest = sorted.slice(5);
+      for (const item of top) {
+        steps.push({
+          ...item,
+          shortLabel: `${item.id}: ${truncateLabel(item.label, 15)}`
+        });
+      }
+      if (rest.length > 0) {
+        steps.push({
+          label: `Pozostałe materiały (${rest.length})`,
+          shortLabel: `Pozostałe (${rest.length})`,
+          val: rest.reduce((s, x) => s + x.val, 0),
+          cenowe: rest.reduce((s, x) => s + x.cenowe, 0),
+          zuzycia: rest.reduce((s, x) => s + x.zuzycia, 0)
+        });
+      }
+    }
+
+    // Build waterfall bars
+    const bars = [{ kind: "total", label: "Koszt planowany (Plan)", shortLabel: "Plan", start: 0, end: totalPlan, val: totalPlan }];
+    let running = totalPlan;
+    for (const s of steps) {
+      const next = running + s.val;
+      bars.push({ kind: "delta", ...s, start: running, end: next });
+      running = next;
+    }
+    bars.push({ kind: "total", label: "Koszt rzeczywisty (Wykonanie)", shortLabel: "Wykonanie", start: 0, end: totalRzecz, val: totalRzecz });
+
+    // Determine Y-axis bounds (broken baseline when Plan >> variance so steps stay readable)
+    const cumPoints = [totalPlan, totalRzecz];
+    for (const b of bars) {
+      if (b.kind === "delta") {
+        cumPoints.push(b.start, b.end);
+      }
+    }
+    const minCum = Math.min(...cumPoints);
+    const maxCum = Math.max(...cumPoints);
+    const stepSpan = Math.max(1000, maxCum - minCum);
+    const useBrokenAxis = minCum > 1.8 * stepSpan;
+
+    const rawLo = useBrokenAxis ? Math.max(0, minCum - 0.35 * stepSpan) : Math.min(0, minCum);
+    const rawHi = maxCum + 0.12 * stepSpan;
+    const bounds = niceRangeBounds(rawLo, rawHi, 4);
+
+    if (useBrokenAxis && bounds.lo > 0) {
+      noteEl.textContent = `Oś Y odcięta od ${(bounds.lo / 1000000).toFixed(2).replace(".", ",")} mln dla czytelności odchyleń`;
+    } else {
+      noteEl.textContent = "";
+    }
+
+    const yScale = v => padT + ((bounds.hi - v) / (bounds.hi - bounds.lo || 1)) * plotH;
+    const baseLineY = yScale(bounds.lo);
+    const tickStep = bounds.ticks.length > 1 ? Math.abs(bounds.ticks[1] - bounds.ticks[0]) : 100000;
+    const mlnDec = tickStep < 100000 ? 2 : 1;
+
+    let out = "";
+    for (const t of bounds.ticks) {
+      const y = yScale(t);
+      const lbl = Math.abs(bounds.hi) >= 1000000
+        ? (t / 1000000).toFixed(mlnDec).replace(".", ",") + " mln"
+        : fmtAxisShort(t);
+      out += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="${t === bounds.lo ? "#C8C6C4" : "#ECEBE9"}" stroke-width="1" stroke-dasharray="${t === bounds.lo ? "" : "2 2"}"/>`;
+      out += `<text x="${padL - 8}" y="${y + 4}" text-anchor="end" fill="#605E5C" font-size="11">${escapeHtml(lbl)}</text>`;
+    }
+
+    const slotW = plotW / bars.length;
+    const barW = Math.min(72, slotW * 0.56);
+
+    bars.forEach((b, i) => {
+      const cx = padL + slotW * (i + 0.5);
+      const x = cx - barW / 2;
+
+      let yTop, yBot, color;
+      if (b.kind === "total") {
+        yTop = yScale(b.end);
+        yBot = baseLineY;
+        color = "#2B3A4A";
+      } else {
+        const hi = Math.max(b.start, b.end);
+        const lo = Math.min(b.start, b.end);
+        yTop = yScale(hi);
+        yBot = yScale(lo);
+        color = b.val >= 0 ? "#DF4F59" : "#00B294";
+      }
+      const h = Math.max(2, yBot - yTop);
+
+      // Connector line from this bar's end to next bar
+      if (i < bars.length - 1) {
+        const connY = yScale(b.end);
+        const nextX = padL + slotW * (i + 1.5) - barW / 2;
+        out += `<line x1="${x + barW}" y1="${connY}" x2="${nextX}" y2="${connY}" stroke="#A19F9D" stroke-width="1" stroke-dasharray="3 3"/>`;
+      }
+
+      // Label formatting
+      let valLabel;
+      if (b.kind === "total") {
+        valLabel = Math.abs(b.val) >= 1000000
+          ? (b.val / 1000000).toFixed(2).replace(".", ",") + " mln"
+          : fmtAxisShort(b.val);
+      } else {
+        const sign = b.val > 0 ? "+" : "";
+        valLabel = Math.abs(b.val) >= 1000000
+          ? sign + (b.val / 1000000).toFixed(2).replace(".", ",") + " mln"
+          : sign + fmtInt(b.val / 1000) + " tys.";
+      }
+
+      const labelBelow = b.kind === "delta" && b.val < 0;
+      const lblY = labelBelow ? Math.min(H - padB - 4, yBot + 14) : Math.max(13, yTop - 6);
+
+      // Axis break slash on total bars when Y-axis is truncated
+      let breakMarkup = "";
+      if (b.kind === "total" && useBrokenAxis && bounds.lo > 0 && h > 22) {
+        const by = yBot - 10;
+        breakMarkup = `<path d="M ${x - 2} ${by + 3} L ${x + barW + 2} ${by - 3} M ${x - 2} ${by + 8} L ${x + barW + 2} ${by + 2}" stroke="#FFFFFF" stroke-width="2.5"/>`;
+      }
+
+      out += `<g class="wf-bar-group" data-idx="${i}">
+        <rect x="${x}" y="${yTop}" width="${barW}" height="${h}" fill="${color}" rx="2"/>
+        ${breakMarkup}
+        <text x="${cx}" y="${lblY}" text-anchor="middle" fill="${b.kind === "total" ? "#1B1A19" : (b.val >= 0 ? "#B4232E" : "#007A66")}" font-size="11.5" font-weight="600">${escapeHtml(valLabel)}</text>
+        <text x="${cx}" y="${H - padB + 16}" text-anchor="middle" fill="#605E5C" font-size="11" font-weight="${b.kind === "total" ? "600" : "400"}">${escapeHtml(b.shortLabel)}</text>
+        ${b.kind === "delta" && b.grupa ? `<text x="${cx}" y="${H - padB + 30}" text-anchor="middle" fill="#8A8886" font-size="10">${escapeHtml(b.grupa)}</text>` : ""}
+      </g>`;
+    });
+
+    svg.innerHTML = out;
+
+    svg.querySelectorAll(".wf-bar-group").forEach(g => {
+      const idx = Number(g.dataset.idx);
+      const b = bars[idx];
+      g.addEventListener("mouseenter", evt => {
+        if (b.kind === "total") {
+          const pctDiff = totalPlan !== 0 ? (totalRzecz - totalPlan) / totalPlan : 0;
+          const ttRows = [["Wartość", fmtPln(b.val)]];
+          if (idx === bars.length - 1) {
+            ttRows.push(["Odchylenie vs Plan", fmtSignedPln(totalRzecz - totalPlan)]);
+            ttRows.push(["Odchylenie (%)", fmtPct(pctDiff, 1)]);
+          }
+          showTooltip(evt, b.label, ttRows);
+        } else {
+          const shareOfDev = (totalRzecz - totalPlan) !== 0 ? b.val / (totalRzecz - totalPlan) : 0;
+          const ttRows = [
+            ["Odchylenie całkowite", fmtSignedPln(b.val)],
+            ["Odchylenie cenowe", fmtSignedPln(b.cenowe)],
+            ["Odchylenie zużycia", fmtSignedPln(b.zuzycia)],
+            ["Poziom narastająco", fmtPln(b.end)],
+            ["Udział w odchyleniu", fmtPct(shareOfDev, 1)]
+          ];
+          showTooltip(evt, b.label, ttRows);
+        }
+      });
+      g.addEventListener("mousemove", moveTooltip);
+      g.addEventListener("mouseleave", hideTooltip);
+      g.addEventListener("click", () => {
+        if (b.productId) {
+          state.crossP1.produktId = state.crossP1.produktId === b.productId ? null : b.productId;
+          renderPage1();
+          updateFilterBadge();
+        }
+      });
+    });
+  }
+
+  // Page 2 Rendering
+  const REC_COLORS = {
+    "ODRZUCIĆ (Zbyt długi zwrot)": "#118DFF",
+    "WARUNKOWO (Negocjuj cenę/CAPEX)": "#12239E",
+    "WDROŻYĆ (Priorytet)": "#E66C37"
+  };
+
+  function getP2FilteredVariants() {
+    return variantRows.filter(v => {
+      if (state.crossP2.variantId && v.ID_Wariantu !== state.crossP2.variantId) return false;
+      if (state.crossP2.rekomendacja && v.Rekomendacja !== state.crossP2.rekomendacja) return false;
+      return true;
+    });
+  }
+
+  function renderPage2() {
+    const mult = state.whatIfPct / 100;
+    const filtered = getP2FilteredVariants();
+    const prio = filtered.filter(v => v.Rekomendacja === "WDROŻYĆ (Priorytet)");
+
+    const simSavings = prio.reduce((s, v) => s + v.Oszczednosc_Roczna_PLN, 0) * mult;
+    const prioCapex = prio.reduce((s, v) => s + v.Koszt_Wdrozenia_CAPEX_PLN, 0);
+    const payback = simSavings > 0 ? prioCapex / (simSavings / 12) : NaN;
+    const devAfter = TOTAL_BOM_DEVIATION - simSavings;
+
+    document.getElementById("kpiSymOszcz").textContent = fmtPln(simSavings);
+    document.getElementById("kpiCapexPrio").textContent = fmtPln(prioCapex);
+    document.getElementById("kpiPayback").textContent = isFinite(payback) ? fmtDec(payback, 1) : "—";
+    document.getElementById("kpiOdchPo").textContent = fmtInt(devAfter);
+
+    renderScatterChart();
+    renderP2Table();
+  }
+
+  function renderScatterChart() {
+    const svg = document.getElementById("scatterChartSvg");
+    const W = 1380, H = 265;
+    const padL = 78, padR = 30, padT = 16, padB = 42;
+    const plotW = W - padL - padR;
+    const plotH = H - padT - padB;
+
+    const xMin = 50000, xMax = 355000;
+    const yMin = 0, yMax = 500000;
+    const xTicks = [50000, 100000, 150000, 200000, 250000, 300000, 350000];
+    const yTicks = [0, 200000, 400000];
+
+    const xScale = v => padL + ((v - xMin) / (xMax - xMin)) * plotW;
+    const yScale = v => padT + ((yMax - v) / (yMax - yMin)) * plotH;
+
+    let out = "";
+    // Y gridlines & labels
+    for (const t of yTicks) {
+      const y = yScale(t);
+      out += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="#F0EFED" stroke-width="1"/>`;
+      out += `<text x="${padL - 8}" y="${y + 4}" text-anchor="end" fill="#605E5C" font-size="11">${escapeHtml(fmtAxisMln(t))}</text>`;
+    }
+    // X gridlines & labels
+    for (const t of xTicks) {
+      const x = xScale(t);
+      out += `<line x1="${x}" y1="${padT}" x2="${x}" y2="${H - padB}" stroke="#F0EFED" stroke-width="1"/>`;
+      out += `<text x="${x}" y="${H - padB + 16}" text-anchor="middle" fill="#605E5C" font-size="11">${escapeHtml(fmtAxisShort(t))}</text>`;
+    }
+
+    // Axis titles
+    out += `<text x="${padL + plotW / 2}" y="${H - 4}" text-anchor="middle" fill="#252423" font-size="11.5" font-weight="600">Koszt wdrożenia CAPEX (PLN)</text>`;
+    out += `<text x="16" y="${padT + plotH / 2}" text-anchor="middle" fill="#252423" font-size="11.5" font-weight="600" transform="rotate(-90 16 ${padT + plotH / 2})">Roczna oszczędność (PLN)</text>`;
+
+    // Dots
+    variantRows.forEach(v => {
+      const cx = xScale(v.Koszt_Wdrozenia_CAPEX_PLN);
+      const cy = yScale(v.Oszczednosc_Roczna_PLN);
+      const color = REC_COLORS[v.Rekomendacja] || "#118DFF";
+      const matchVar = !state.crossP2.variantId || state.crossP2.variantId === v.ID_Wariantu;
+      const matchRec = !state.crossP2.rekomendacja || state.crossP2.rekomendacja === v.Rekomendacja;
+      const active = matchVar && matchRec;
+      const isSelected = state.crossP2.variantId === v.ID_Wariantu;
+
+      out += `<circle class="scatter-dot" data-id="${escapeHtml(v.ID_Wariantu)}"
+        cx="${cx}" cy="${cy}" r="${isSelected ? 7.5 : 5}"
+        fill="${color}" stroke="${isSelected ? "#252423" : "#FFFFFF"}" stroke-width="${isSelected ? 2 : 1}"
+        style="opacity:${active ? 1 : 0.22}"/>`;
+    });
+
+    svg.innerHTML = out;
+
+    svg.querySelectorAll(".scatter-dot").forEach(dot => {
+      const id = dot.dataset.id;
+      const v = variantRows.find(x => x.ID_Wariantu === id);
+      dot.addEventListener("mouseenter", evt => {
+        showTooltip(evt, `${v.ID_Wariantu} — ${v.Nazwa_Produktu}`, [
+          ["Zamiennik", v.Proponowany_Zamiennik],
+          ["Nowy dostawca", v.Nowy_Dostawca],
+          ["CAPEX", fmtPln(v.Koszt_Wdrozenia_CAPEX_PLN)],
+          ["Roczna oszczędność", fmtPln(v.Oszczednosc_Roczna_PLN)],
+          ["Zwrot (mies.)", fmtDec(v.Payback_Miesiace, 1)],
+          ["Rekomendacja", v.Rekomendacja]
+        ]);
+      });
+      dot.addEventListener("mousemove", moveTooltip);
+      dot.addEventListener("mouseleave", hideTooltip);
+      dot.addEventListener("click", () => {
+        state.crossP2.variantId = state.crossP2.variantId === id ? null : id;
+        renderPage2();
+        updateFilterBadge();
+      });
+    });
+
+    // Legend
+    const legEl = document.getElementById("scatterLegend");
+    const recOrder = [
+      "ODRZUCIĆ (Zbyt długi zwrot)",
+      "WARUNKOWO (Negocjuj cenę/CAPEX)",
+      "WDROŻYĆ (Priorytet)"
+    ];
+    legEl.innerHTML = recOrder.map(r => {
+      const dimmed = state.crossP2.rekomendacja && state.crossP2.rekomendacja !== r;
+      return `<span class="legend-item ${dimmed ? "dimmed" : ""}" data-rec="${escapeHtml(r)}">
+        <span class="legend-dot" style="background:${REC_COLORS[r]};"></span>
+        ${escapeHtml(r)}
+      </span>`;
+    }).join("");
+
+    legEl.querySelectorAll(".legend-item").forEach(item => {
+      item.addEventListener("click", () => {
+        const rec = item.dataset.rec;
+        state.crossP2.rekomendacja = state.crossP2.rekomendacja === rec ? null : rec;
+        renderPage2();
+        updateFilterBadge();
+      });
+    });
+  }
+
+  function renderP2Table() {
+    const list = variantRows.filter(v => {
+      if (state.crossP2.rekomendacja && v.Rekomendacja !== state.crossP2.rekomendacja) return false;
+      return true;
+    });
+
+    const { col, dir } = state.p2Sort;
+    list.sort((a, b) => {
+      let cmp = 0;
+      if (col === "id") cmp = a.ID_Wariantu.localeCompare(b.ID_Wariantu, "pl");
+      else if (col === "produkt") cmp = a.Nazwa_Produktu.localeCompare(b.Nazwa_Produktu, "pl");
+      else if (col === "grupa") cmp = a.Grupa_Materialowa.localeCompare(b.Grupa_Materialowa, "pl");
+      else if (col === "dostawca") cmp = a.Nowy_Dostawca.localeCompare(b.Nowy_Dostawca, "pl");
+      else if (col === "capex") cmp = a.Koszt_Wdrozenia_CAPEX_PLN - b.Koszt_Wdrozenia_CAPEX_PLN;
+      else if (col === "oszcz") cmp = a.Oszczednosc_Roczna_PLN - b.Oszczednosc_Roczna_PLN;
+      else if (col === "rek") cmp = a.Rekomendacja.localeCompare(b.Rekomendacja, "pl");
+      return dir === "asc" ? cmp : -cmp;
+    });
+
+    document.querySelectorAll("#p2Table thead th").forEach(th => {
+      const sp = th.querySelector(".sort-arrow");
+      if (th.dataset.col === col) sp.innerHTML = dir === "asc" ? "&#9650;" : "&#9660;";
+      else sp.innerHTML = "";
+    });
+
+    const tbody = document.querySelector("#p2Table tbody");
+    tbody.innerHTML = list.map(v => {
+      const isSel = state.crossP2.variantId === v.ID_Wariantu;
+      const isDim = state.crossP2.variantId && !isSel;
+      const cls = isSel ? "selected" : (isDim ? "dimmed" : "");
+      const isPrio = v.Rekomendacja === "WDROŻYĆ (Priorytet)";
+
+      return `<tr data-id="${escapeHtml(v.ID_Wariantu)}" class="${cls}">
+        <td>${escapeHtml(v.ID_Wariantu)}</td>
+        <td>${escapeHtml(v.Nazwa_Produktu)}</td>
+        <td>${escapeHtml(v.Grupa_Materialowa)}</td>
+        <td>${escapeHtml(v.Nowy_Dostawca)}</td>
+        <td class="num">${fmtInt(v.Koszt_Wdrozenia_CAPEX_PLN)}</td>
+        <td class="num">${fmtInt(v.Oszczednosc_Roczna_PLN)}</td>
+        <td class="${isPrio ? "rec-cell-prio" : ""}">${escapeHtml(v.Rekomendacja)}</td>
+      </tr>`;
+    }).join("");
+
+    tbody.querySelectorAll("tr").forEach(tr => {
+      tr.addEventListener("click", () => {
+        const id = tr.dataset.id;
+        state.crossP2.variantId = state.crossP2.variantId === id ? null : id;
+        renderPage2();
+        updateFilterBadge();
+      });
+    });
+
+    const activeRows = state.crossP2.variantId
+      ? list.filter(v => v.ID_Wariantu === state.crossP2.variantId)
+      : list;
+    const sumCapex = activeRows.reduce((s, v) => s + v.Koszt_Wdrozenia_CAPEX_PLN, 0);
+    const sumOszcz = activeRows.reduce((s, v) => s + v.Oszczednosc_Roczna_PLN, 0);
+
+    document.querySelector("#p2Table tfoot").innerHTML = `<tr>
+      <td>Suma</td>
+      <td></td>
+      <td></td>
+      <td></td>
+      <td class="num">${fmtInt(sumCapex)}</td>
+      <td class="num">${fmtInt(sumOszcz)}</td>
+      <td></td>
+    </tr>`;
+  }
+
+  // Page 3: Symulator oszczędności (What-If)
+  function buildPage3Controls() {
+    const slidersEl = document.getElementById("priceSlidersList");
+    const totalBaseline = simGroupList.reduce((s, g) => s + g.baseCost, 0);
+
+    slidersEl.innerHTML = simGroupList.map(g => {
+      const share = totalBaseline ? fmtPct(g.baseCost / totalBaseline, 1) : "0,0%";
+      return `<div class="price-slider-row" data-grupa="${escapeHtml(g.grupa)}">
+        <div>
+          <div class="price-grp-name" title="${escapeHtml(g.grupa)}">${escapeHtml(g.grupa)}</div>
+          <div class="price-grp-sub">${fmtPln(g.baseCost)} (${share})</div>
+        </div>
+        <input class="price-range" type="range" min="-20" max="20" step="1" value="0" aria-label="Zmiana ceny ${escapeHtml(g.grupa)}"/>
+        <span class="price-pct-pill">0%</span>
+        <span class="price-pln-delta">0 zł</span>
+      </div>`;
+    }).join("");
+
+    slidersEl.querySelectorAll(".price-slider-row").forEach(row => {
+      const grupa = row.dataset.grupa;
+      const input = row.querySelector("input.price-range");
+      input.addEventListener("input", () => {
+        state.sim.priceDelta[grupa] = Number(input.value);
+        renderPage3();
+        updateFilterBadge();
+      });
+    });
+
+    document.getElementById("simResetPricesBtn").addEventListener("click", () => {
+      for (const g of simGroupList) state.sim.priceDelta[g.grupa] = 0;
+      renderPage3();
+      updateFilterBadge();
+    });
+
+    const toggleEl = document.getElementById("simVariantToggle");
+    toggleEl.addEventListener("change", () => {
+      state.sim.useCheapestVariant = toggleEl.checked;
+      renderPage3();
+      updateFilterBadge();
+    });
+
+    document.getElementById("simSelectAllProdBtn").addEventListener("click", () => {
+      state.sim.selectedProducts = new Set(variantsByProduct.keys());
+      renderPage3ControlsState();
+      renderPage3();
+      updateFilterBadge();
+    });
+
+    document.getElementById("simClearProdBtn").addEventListener("click", () => {
+      state.sim.selectedProducts.clear();
+      renderPage3ControlsState();
+      renderPage3();
+      updateFilterBadge();
+    });
+
+    const checkListEl = document.getElementById("simProdChecklist");
+    const sortedProducts = [...RAW_DATA.products].sort((a, b) => {
+      const aHas = variantsByProduct.has(a.ID_Produktu) ? 0 : 1;
+      const bHas = variantsByProduct.has(b.ID_Produktu) ? 0 : 1;
+      if (aHas !== bHas) return aHas - bHas;
+      return a.ID_Produktu.localeCompare(b.ID_Produktu);
+    });
+
+    checkListEl.innerHTML = sortedProducts.map(p => {
+      const vars = variantsByProduct.get(p.ID_Produktu) || [];
+      const hasVar = vars.length > 0;
+      const varTags = hasVar
+        ? `<span class="prod-var-tag">${escapeHtml(vars.map(v => v.ID_Wariantu).join(", "))}</span>`
+        : `<span class="prod-novar-tag">(brak wariantu)</span>`;
+      const checked = hasVar && state.sim.selectedProducts.has(p.ID_Produktu) ? "checked" : "";
+      const disabledAttr = hasVar ? "" : "disabled";
+
+      return `<label class="prod-check-item ${hasVar ? "has-var" : "disabled"}">
+        <input type="checkbox" data-pid="${escapeHtml(p.ID_Produktu)}" ${checked} ${disabledAttr}/>
+        <span>${escapeHtml(p.Nazwa_Produktu)} ${varTags}</span>
+      </label>`;
+    }).join("");
+
+    checkListEl.querySelectorAll("input[type='checkbox']").forEach(cb => {
+      cb.addEventListener("change", () => {
+        const pid = cb.dataset.pid;
+        if (cb.checked) state.sim.selectedProducts.add(pid);
+        else state.sim.selectedProducts.delete(pid);
+        renderPage3();
+        updateFilterBadge();
+      });
+    });
+  }
+
+  function renderPage3ControlsState() {
+    document.getElementById("simVariantToggle").checked = state.sim.useCheapestVariant;
+    document.querySelectorAll("#simProdChecklist input[type='checkbox']").forEach(cb => {
+      if (!cb.disabled) {
+        cb.checked = state.sim.selectedProducts.has(cb.dataset.pid);
+      }
+    });
+  }
+
+  function renderPage3() {
+    let curTotal = 0;
+    let simTotal = 0;
+    const grpAgg = new Map(simGroupList.map(g => [g.grupa, { grupa: g.grupa, cur: 0, sim: 0 }]));
+    const prodAgg = new Map();
+    const activeVariantsUsed = new Map();
+
+    for (const r of factRows) {
+      const curRow = r.Koszt_Calk_Rzecz;
+      let baseRow = curRow;
+
+      if (state.sim.useCheapestVariant && state.sim.selectedProducts.has(r.ID_Produktu)) {
+        const v = cheapestVariantByProdMat.get(r.ID_Produktu + "|" + r.ID_Materialu);
+        if (v) {
+          baseRow = r.Produkcja_Rzecz_Szt * v.Koszt_Nowy_Jedn_PLN;
+          activeVariantsUsed.set(v.ID_Wariantu, v);
+        }
+      }
+
+      const deltaPct = state.sim.priceDelta[r.Grupa_Materialowa] || 0;
+      const simRow = baseRow * (1 + deltaPct / 100);
+
+      curTotal += curRow;
+      simTotal += simRow;
+
+      const g = grpAgg.get(r.Grupa_Materialowa);
+      g.cur += curRow;
+      g.sim += simRow;
+
+      if (!prodAgg.has(r.ID_Produktu)) {
+        prodAgg.set(r.ID_Produktu, {
+          id: r.ID_Produktu,
+          name: r.Nazwa_Produktu,
+          curCost: 0,
+          newCost: 0,
+          usedVariants: new Set()
+        });
+      }
+      const p = prodAgg.get(r.ID_Produktu);
+      p.curCost += curRow;
+      p.newCost += simRow;
+      if (state.sim.useCheapestVariant && state.sim.selectedProducts.has(r.ID_Produktu)) {
+        const v = cheapestVariantByProdMat.get(r.ID_Produktu + "|" + r.ID_Materialu);
+        if (v) p.usedVariants.add(v.ID_Wariantu);
+      }
+    }
+
+    const diffPln = simTotal - curTotal;
+    const savPln = curTotal - simTotal;
+    const savPct = curTotal !== 0 ? savPln / curTotal : 0;
+    const capexTotal = [...activeVariantsUsed.values()].reduce((s, v) => s + v.Koszt_Wdrozenia_CAPEX_PLN, 0);
+
+    document.getElementById("simKpiCurrent").textContent = fmtPln(curTotal);
+    document.getElementById("simKpiNew").textContent = fmtPln(simTotal);
+
+    const diffEl = document.getElementById("simKpiDiff");
+    diffEl.textContent = fmtSignedPln(diffPln);
+    diffEl.className = "kpi-value" + (Math.round(diffPln) < 0 ? " kpi-val-pos" : (Math.round(diffPln) > 0 ? " kpi-val-neg" : ""));
+
+    const pctEl = document.getElementById("simKpiPct");
+    pctEl.textContent = fmtPct(savPct, 1);
+    pctEl.className = "kpi-value" + (savPct > 0.0005 ? " kpi-val-pos" : (savPct < -0.0005 ? " kpi-val-neg" : ""));
+
+    document.getElementById("simKpiCapex").textContent = fmtPln(capexTotal);
+
+    // Update slider pills & delta labels
+    document.querySelectorAll("#priceSlidersList .price-slider-row").forEach(row => {
+      const grupa = row.dataset.grupa;
+      const pct = state.sim.priceDelta[grupa] || 0;
+      const input = row.querySelector("input.price-range");
+      const pill = row.querySelector(".price-pct-pill");
+      const deltaEl = row.querySelector(".price-pln-delta");
+
+      input.value = String(pct);
+      pill.textContent = (pct > 0 ? "+" : "") + pct + "%";
+      pill.className = "price-pct-pill" + (pct < 0 ? " save" : (pct > 0 ? " cost" : ""));
+
+      const g = grpAgg.get(grupa);
+      const gDiff = g.sim - g.cur;
+      deltaEl.textContent = fmtSignedPln(gDiff);
+      deltaEl.style.color = Math.round(gDiff) < 0 ? "#107C10" : (Math.round(gDiff) > 0 ? "#A4262C" : "#605E5C");
+    });
+
+    renderSimChart([...grpAgg.values()]);
+    renderP3Table([...prodAgg.values()], curTotal, simTotal);
+  }
+
+  function renderSimChart(items) {
+    const svg = document.getElementById("simChartSvg");
+    const W = 620, H = 245;
+    const padL = 62, padR = 14, padT = 16, padB = 34;
+    const plotW = W - padL - padR;
+    const plotH = H - padT - padB;
+
+    const maxV = Math.max(100000, ...items.flatMap(d => [d.cur, d.sim]));
+    const bounds = niceBounds(0, maxV, 4);
+    const yScale = v => padT + ((bounds.hi - v) / (bounds.hi - bounds.lo || 1)) * plotH;
+    const yZero = yScale(0);
+
+    let out = "";
+    for (const t of bounds.ticks) {
+      const y = yScale(t);
+      out += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="${t === 0 ? "#D2D0CE" : "#ECEBE9"}" stroke-width="1" stroke-dasharray="${t === 0 ? "" : "2 2"}"/>`;
+      out += `<text x="${padL - 8}" y="${y + 4}" text-anchor="end" fill="#605E5C" font-size="11">${escapeHtml(fmtAxisMln(t))}</text>`;
+    }
+
+    const slotW = plotW / items.length;
+    const barW = Math.min(28, slotW * 0.25);
+    const gap = Math.min(7, barW * 0.25);
+
+    items.forEach((d, i) => {
+      const cx = padL + slotW * (i + 0.5);
+      const x1 = cx - barW - gap / 2;
+      const y1 = yScale(d.cur);
+      const h1 = Math.max(1, yZero - y1);
+
+      const x2 = cx + gap / 2;
+      const y2 = yScale(d.sim);
+      const h2 = Math.max(1, yZero - y2);
+
+      const shortLbl = d.grupa === "Uszczelnienia i izolacje" ? "Uszczelnienia" : d.grupa;
+
+      out += `<g class="bar-group sim-bar-group" data-grupa="${escapeHtml(d.grupa)}">
+        <rect x="${padL + slotW * i}" y="${padT}" width="${slotW}" height="${plotH + 26}" fill="transparent"/>
+        <rect x="${x1}" y="${y1}" width="${barW}" height="${h1}" fill="#8A8886" rx="1"/>
+        <rect x="${x2}" y="${y2}" width="${barW}" height="${h2}" fill="#118DFF" rx="1"/>
+        <text x="${cx}" y="${H - 10}" text-anchor="middle" fill="#605E5C" font-size="11">${escapeHtml(shortLbl)}</text>
+      </g>`;
+    });
+
+    svg.innerHTML = out;
+
+    svg.querySelectorAll(".sim-bar-group").forEach(g => {
+      const grupa = g.dataset.grupa;
+      const d = items.find(x => x.grupa === grupa);
+      const diff = d.sim - d.cur;
+      const pct = d.cur !== 0 ? (d.cur - d.sim) / d.cur : 0;
+      g.addEventListener("mouseenter", evt => {
+        showTooltip(evt, grupa, [
+          ["Koszt obecny", fmtPln(d.cur)],
+          ["Nowy koszt", fmtPln(d.sim)],
+          ["Różnica", fmtSignedPln(diff)],
+          ["Oszczędność", fmtPct(pct, 1)]
+        ]);
+      });
+      g.addEventListener("mousemove", moveTooltip);
+      g.addEventListener("mouseleave", hideTooltip);
+    });
+  }
+
+  function renderP3Table(rawList, curTotal, simTotal) {
+    const list = rawList.map(p => {
+      const diff = p.newCost - p.curCost;
+      const savPct = p.curCost !== 0 ? (p.curCost - p.newCost) / p.curCost : 0;
+      const variants = p.usedVariants.size > 0 ? [...p.usedVariants].sort().join(", ") : "—";
+      return { ...p, diff, savPct, variants };
+    });
+
+    const { col, dir } = state.p3Sort;
+    list.sort((a, b) => {
+      let cmp = 0;
+      if (col === "name") cmp = a.name.localeCompare(b.name, "pl");
+      else if (col === "variants") cmp = a.variants.localeCompare(b.variants, "pl");
+      else cmp = a[col] - b[col];
+      return dir === "asc" ? cmp : -cmp;
+    });
+
+    document.querySelectorAll("#p3Table thead th").forEach(th => {
+      const sp = th.querySelector(".sort-arrow");
+      if (th.dataset.col === col) sp.innerHTML = dir === "asc" ? "&#9650;" : "&#9660;";
+      else sp.innerHTML = "";
+    });
+
+    const tbody = document.querySelector("#p3Table tbody");
+    tbody.innerHTML = list.map(p => {
+      const diffRounded = Math.round(p.diff);
+      const diffStyle = diffRounded < 0 ? "color:#107C10;font-weight:600;" : (diffRounded > 0 ? "color:#A4262C;font-weight:600;" : "");
+      const varPill = p.variants === "—"
+        ? `<span class="variant-pill none">Obecny</span>`
+        : `<span class="variant-pill">${escapeHtml(p.variants)}</span>`;
+
+      return `<tr style="cursor:default;">
+        <td>${escapeHtml(p.name)}</td>
+        <td>${varPill}</td>
+        <td class="num">${fmtInt(p.curCost)}</td>
+        <td class="num">${fmtInt(p.newCost)}</td>
+        <td class="num" style="${diffStyle}">${fmtSignedPln(p.diff)}</td>
+        <td class="num" style="${diffStyle}">${fmtPct(p.savPct, 1)}</td>
+      </tr>`;
+    }).join("");
+
+    const totalDiff = simTotal - curTotal;
+    const totalSavPct = curTotal !== 0 ? (curTotal - simTotal) / curTotal : 0;
+    const totalStyle = Math.round(totalDiff) < 0 ? "color:#107C10;" : (Math.round(totalDiff) > 0 ? "color:#A4262C;" : "");
+
+    document.querySelector("#p3Table tfoot").innerHTML = `<tr>
+      <td>Suma</td>
+      <td></td>
+      <td class="num">${fmtInt(curTotal)}</td>
+      <td class="num">${fmtInt(simTotal)}</td>
+      <td class="num" style="${totalStyle}">${fmtSignedPln(totalDiff)}</td>
+      <td class="num" style="${totalStyle}">${fmtPct(totalSavPct, 1)}</td>
+    </tr>`;
+  }
+
+  const thresholdInputEl = document.getElementById("alertThresholdInput");
+  thresholdInputEl.addEventListener("input", () => {
+    const parsed = parseFloat(String(thresholdInputEl.value).replace(",", "."));
+    if (!isNaN(parsed)) {
+      state.alertThresholdPct = parsed;
+      renderPage1();
+      updateFilterBadge();
+    }
+  });
+
+  function csvCell(val) {
+    const s = String(val);
+    if (/[;"\r\n]/.test(s)) return `"${s.replace(/"/g, '""')}"`;
+    return s;
+  }
+
+  document.getElementById("exportCsvBtn").addEventListener("click", () => {
+    if (currentUrgentItems.length === 0) return;
+    const headers = [
+      "Typ",
+      "ID",
+      "Nazwa",
+      "Kategoria_lub_Grupa",
+      "Koszt_planowany_PLN",
+      "Koszt_rzeczywisty_PLN",
+      "Odchylenie_PLN",
+      "Odchylenie_%"
+    ];
+    const lines = [headers.join(";")];
+    for (const item of currentUrgentItems) {
+      lines.push([
+        csvCell(item.type),
+        csvCell(item.id),
+        csvCell(item.name),
+        csvCell(item.group),
+        csvCell(item.plan.toFixed(2).replace(".", ",")),
+        csvCell(item.rzecz.toFixed(2).replace(".", ",")),
+        csvCell(item.odch.toFixed(2).replace(".", ",")),
+        csvCell((item.odchPctRatio * 100).toFixed(2).replace(".", ",") + "%")
+      ].join(";"));
+    }
+    const csvContent = "\uFEFF" + lines.join("\r\n");
+    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `do_pilnej_weryfikacji_prog_${String(state.alertThresholdPct).replace(".", "_")}pct.csv`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+
+    const statusEl = document.getElementById("exportStatus");
+    statusEl.textContent = `Wyeksportowano ${currentUrgentItems.length} pozycji`;
+    setTimeout(() => { statusEl.textContent = ""; }, 3500);
+  });
+
+  document.querySelectorAll("#wfModeCtrl .seg-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      state.wfMode = btn.dataset.mode;
+      document.querySelectorAll("#wfModeCtrl .seg-btn").forEach(b => {
+        b.classList.toggle("active", b.dataset.mode === state.wfMode);
+      });
+      renderWaterfallChart();
+    });
+  });
+
+  // Table Sorting Listeners
+  document.querySelectorAll("#p1Table thead th").forEach(th => {
+    th.addEventListener("click", () => {
+      const c = th.dataset.col;
+      if (state.p1Sort.col === c) {
+        state.p1Sort.dir = state.p1Sort.dir === "desc" ? "asc" : "desc";
+      } else {
+        state.p1Sort.col = c;
+        state.p1Sort.dir = c === "name" ? "asc" : "desc";
+      }
+      renderP1Table();
+    });
+  });
+
+  document.querySelectorAll("#p2Table thead th").forEach(th => {
+    th.addEventListener("click", () => {
+      const c = th.dataset.col;
+      if (state.p2Sort.col === c) {
+        state.p2Sort.dir = state.p2Sort.dir === "asc" ? "desc" : "asc";
+      } else {
+        state.p2Sort.col = c;
+        state.p2Sort.dir = (c === "capex" || c === "oszcz") ? "desc" : "asc";
+      }
+      renderP2Table();
+    });
+  });
+
+  document.querySelectorAll("#p3Table thead th").forEach(th => {
+    th.addEventListener("click", () => {
+      const c = th.dataset.col;
+      if (state.p3Sort.col === c) {
+        state.p3Sort.dir = state.p3Sort.dir === "asc" ? "desc" : "asc";
+      } else {
+        state.p3Sort.col = c;
+        state.p3Sort.dir = (c === "name" || c === "variants" || c === "diff") ? "asc" : "desc";
+      }
+      renderPage3();
+    });
+  });
+
+  // Tab navigation
+  document.querySelectorAll(".tab-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const target = btn.dataset.page;
+      state.activePage = target;
+      document.querySelectorAll(".tab-btn").forEach(b => {
+        const on = b.dataset.page === target;
+        b.classList.toggle("active", on);
+        b.setAttribute("aria-selected", on ? "true" : "false");
+      });
+      document.querySelectorAll(".page").forEach(p => {
+        p.classList.toggle("active", p.id === target);
+      });
+    });
+  });
+
+  // What-If Slider & Input
+  const sliderEl = document.getElementById("whatIfSlider");
+  const textEl = document.getElementById("whatIfText");
+
+  function setWhatIf(val) {
+    const clamped = Math.max(50, Math.min(115, Math.round(val / 5) * 5));
+    state.whatIfPct = clamped;
+    sliderEl.value = String(clamped);
+    textEl.value = clamped + "%";
+    renderPage2();
+    updateFilterBadge();
+  }
+
+  sliderEl.addEventListener("input", () => setWhatIf(Number(sliderEl.value)));
+  textEl.addEventListener("change", () => {
+    const parsed = parseInt(textEl.value.replace(/[^\d]/g, ""), 10);
+    if (!isNaN(parsed)) setWhatIf(parsed);
+    else textEl.value = state.whatIfPct + "%";
+  });
+
+  // Active Filter Badge & Clear All Filters
+  function countActiveFilters() {
+    let n = 0;
+    if (state.slicers.kategoria.size > 0) n++;
+    if (state.slicers.grupa.size > 0) n++;
+    if (state.slicers.okres.size > 0) n++;
+    if (state.crossP1.grupa) n++;
+    if (state.crossP1.okres) n++;
+    if (state.crossP1.produktId) n++;
+    if (state.crossP2.variantId) n++;
+    if (state.crossP2.rekomendacja) n++;
+    if (state.whatIfPct !== 100) n++;
+    if (state.alertThresholdPct !== 5) n++;
+    for (const v of Object.values(state.sim.priceDelta)) {
+      if (v !== 0) n++;
+    }
+    if (state.sim.useCheapestVariant) n++;
+    return n;
+  }
+
+  function updateFilterBadge() {
+    const n = countActiveFilters();
+    const badge = document.getElementById("filterBadge");
+    if (n > 0) {
+      badge.textContent = `Aktywne filtry: ${n}`;
+      badge.classList.add("visible");
+    } else {
+      badge.textContent = "";
+      badge.classList.remove("visible");
+    }
+  }
+
+  document.getElementById("clearFiltersBtn").addEventListener("click", () => {
+    state.slicers.kategoria.clear();
+    state.slicers.grupa.clear();
+    state.slicers.okres.clear();
+    state.crossP1 = { grupa: null, okres: null, produktId: null };
+    state.crossP2 = { variantId: null, rekomendacja: null };
+    state.whatIfPct = 100;
+    sliderEl.value = "100";
+    textEl.value = "100%";
+
+    state.alertThresholdPct = 5;
+    thresholdInputEl.value = "5";
+
+    for (const g of simGroupList) state.sim.priceDelta[g.grupa] = 0;
+    state.sim.useCheapestVariant = false;
+    state.sim.selectedProducts = new Set(defaultSelectedSimProducts);
+    renderPage3ControlsState();
+
+    document.querySelectorAll(".slicer-group").forEach(g => {
+      if (g._renderMenu) g._renderMenu();
+    });
+    renderPage1();
+    renderPage2();
+    renderPage3();
+    updateFilterBadge();
+  });
+
+  // Modal: O projekcie / Metodologia
+  function buildAboutModal() {
+    const bodyEl = document.getElementById("aboutModalBody");
+
+    // Compute 3 key findings directly from RAW_DATA
+    const totPlan = factRows.reduce((s, r) => s + r.Koszt_Calk_Plan, 0);
+    const totRzecz = factRows.reduce((s, r) => s + r.Koszt_Calk_Rzecz, 0);
+    const totOdch = factRows.reduce((s, r) => s + r.Odchylenie_Calk_PLN, 0);
+    const totCen = factRows.reduce((s, r) => s + r.Odchylenie_Cenowe_PLN, 0);
+    const totZuz = factRows.reduce((s, r) => s + r.Odchylenie_Zuzycia_PLN, 0);
+
+    const byGrp = new Map();
+    const byQtr = new Map();
+    const byMat = new Map();
+    for (const r of factRows) {
+      byGrp.set(r.Grupa_Materialowa, (byGrp.get(r.Grupa_Materialowa) || 0) + r.Odchylenie_Calk_PLN);
+      byQtr.set(r.Okres, (byQtr.get(r.Okres) || 0) + r.Odchylenie_Calk_PLN);
+      if (!byMat.has(r.ID_Materialu)) byMat.set(r.ID_Materialu, { name: r.Nazwa_Materialu, plan: 0, odch: 0 });
+      const m = byMat.get(r.ID_Materialu);
+      m.plan += r.Koszt_Calk_Plan;
+      m.odch += r.Odchylenie_Calk_PLN;
+    }
+    const sortedGrps = [...byGrp.entries()].sort((a, b) => b[1] - a[1]);
+    const peakQtr = [...byQtr.entries()].sort((a, b) => b[1] - a[1])[0];
+    const topMatPct = [...byMat.entries()].sort((a, b) => (b[1].odch / b[1].plan) - (a[1].odch / a[1].plan))[0];
+    const savingGrp = sortedGrps[sortedGrps.length - 1];
+
+    const prioVars = variantRows.filter(v => v.Rekomendacja === "WDROŻYĆ (Priorytet)");
+    const prioCapex = prioVars.reduce((s, v) => s + v.Koszt_Wdrozenia_CAPEX_PLN, 0);
+    const prioSav = prioVars.reduce((s, v) => s + v.Oszczednosc_Roczna_PLN, 0);
+    const prioPayback = prioCapex / (prioSav / 12);
+    const remDev = totOdch - prioSav;
+
+    bodyEl.innerHTML = `
+      <div>
+        <div class="modal-section-title"><span class="modal-sec-badge"></span>Cel biznesowy</div>
+        <p>
+          Interaktywny dashboard kontrolingowo-inżynieryjny wspierający zarządzanie kosztami BOM (Bill of Materials) w produkcji stolarki otworowej FAKRO.
+          Umożliwia dekompozycję odchyleń budżetowych na czynnik <strong>cenowy</strong> i <strong>zużycia</strong>, wczesne wykrywanie przekroczeń powyżej progu alarmowego oraz symulację wdrożeń wariantów R&amp;D (CAPEX vs okres zwrotu) i zmian cen surowców.
+        </p>
+      </div>
+
+      <div>
+        <div class="modal-section-title"><span class="modal-sec-badge"></span>Struktura modelu danych (schemat gwiazdy)</div>
+        <div class="star-schema-grid">
+          <div class="schema-col">
+            <div class="schema-box">
+              <div class="schema-box-title">Dim_Produkty (${RAW_DATA.products.length})</div>
+              <div class="schema-box-sub">PK: <code>ID_Produktu</code><br/>Kategoria, cena sprzedaży, plan roczny</div>
+            </div>
+            <div class="schema-box">
+              <div class="schema-box-title">Dim_Materialy (${RAW_DATA.materials.length})</div>
+              <div class="schema-box-sub">PK: <code>ID_Materialu</code><br/>Grupa materiałowa (5), JM, cena plan, dostawca</div>
+            </div>
+          </div>
+
+          <div class="schema-box fact">
+            <div class="schema-box-title">Fact_BOM_Wykonanie (${factRows.length} wierszy)</div>
+            <div class="schema-box-sub">
+              FK: <code>ID_Produktu</code> &rarr; Dim_Produkty<br/>
+              FK: <code>ID_Materialu</code> &rarr; Dim_Materialy<br/>
+              Okresy: 2026-Q1..Q4 | Zakłady: Mielec, Nowy Sącz<br/>
+              Miary: Koszt plan/rzecz, Odchylenie całk., cenowe i zużycia
+            </div>
+          </div>
+
+          <div class="schema-col">
+            <div class="schema-box">
+              <div class="schema-box-title">Warianty_Materialowe (${variantRows.length})</div>
+              <div class="schema-box-sub">FK: <code>ID_Produktu_Docelowego</code>, <code>ID_Materialu_Bazowego</code><br/>CAPEX, oszczędność roczna, Payback, Rekomendacja</div>
+            </div>
+            <div class="schema-box">
+              <div class="schema-box-title">Realizacja_Oszczednosci_% (${RAW_DATA.savingsSteps.length})</div>
+              <div class="schema-box-sub">Tabela parametru What-If (50%–115%, krok 5%)</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <div class="modal-section-title"><span class="modal-sec-badge"></span>3 główne wnioski kosztowe wyliczone z danych</div>
+        <div class="insights-list">
+          <div class="insight-item">
+            <strong>1. Presja cenowa odpowiada za ${fmtPct(totCen / totOdch, 1)} przekroczenia budżetu:</strong>
+            Całkowite odchylenie wynosi <strong>${fmtSignedPln(totOdch)}</strong> (${fmtPct(totOdch / totPlan, 1)}; plan ${fmtPln(totPlan)} vs wykonanie ${fmtPln(totRzecz)}), z czego <strong>${fmtPln(totCen)}</strong> to odchylenie cenowe, a ${fmtPln(totZuz)} (${fmtPct(totZuz / totOdch, 1)}) to odchylenie zużycia materiałowego.
+          </div>
+          <div class="insight-item">
+            <strong>2. Koncentracja ryzyka w 2 grupach i szczyt w ${escapeHtml(peakQtr[0])}:</strong>
+            Grupy <strong>${escapeHtml(sortedGrps[0][0])}</strong> (${fmtSignedPln(sortedGrps[0][1])}) i <strong>${escapeHtml(sortedGrps[1][0])}</strong> (${fmtSignedPln(sortedGrps[1][1])}) generują ${fmtPct((sortedGrps[0][1] + sortedGrps[1][1]) / totOdch, 1)} całego przekroczenia (najwyższe % odchylenie materiału: <strong>${escapeHtml(topMatPct[0])}</strong> ${fmtPct(topMatPct[1].odch / topMatPct[1].plan, 1)}), podczas gdy <strong>${escapeHtml(savingGrp[0])}</strong> wygenerowały oszczędność (${fmtSignedPln(savingGrp[1])}). Szczyt odchyleń przypada na <strong>${escapeHtml(peakQtr[0])}</strong> (${fmtSignedPln(peakQtr[1])}).
+          </div>
+          <div class="insight-item">
+            <strong>3. Priorytetowe wdrożenia R&amp;D neutralizują ${fmtPct(prioSav / totOdch, 1)} odchylenia w ${fmtDec(prioPayback, 1)} mies.:</strong>
+            Wdrożenie ${prioVars.length} wariantów „WDROŻYĆ (Priorytet)” przy CAPEX <strong>${fmtPln(prioCapex)}</strong> przynosi <strong>${fmtPln(prioSav)}</strong> rocznej oszczędności, redukując odchylenie budżetowe do zaledwie <strong>${fmtPln(remDev)}</strong>.
+          </div>
+        </div>
+      </div>
+    `;
+
+    const modalEl = document.getElementById("aboutModal");
+    const openBtn = document.getElementById("aboutBtn");
+    const closeBtn = document.getElementById("aboutCloseBtn");
+
+    function closeModal() {
+      modalEl.classList.remove("open");
+    }
+
+    openBtn.addEventListener("click", () => modalEl.classList.add("open"));
+    closeBtn.addEventListener("click", closeModal);
+    modalEl.addEventListener("click", evt => {
+      if (evt.target === modalEl) closeModal();
+    });
+    document.addEventListener("keydown", evt => {
+      if (evt.key === "Escape" && modalEl.classList.contains("open")) closeModal();
+    });
+  }
+
+  // Initialize
+  buildSlicers();
+  buildPage3Controls();
+  buildAboutModal();
+  renderPage1();
+  renderPage2();
+  renderPage3();
+  updateFilterBadge();
+})();
+</script>
+</body>
+</html>
