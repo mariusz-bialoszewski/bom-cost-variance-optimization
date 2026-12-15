@@ -3,8 +3,6 @@
 ### 🚀 [Kliknij tutaj, aby otworzyć interaktywny dashboard na żywo (Live Demo)](https://mariusz-bialoszewski.github.io/bom-cost-variance-optimization/)
 *(Zawiera interaktywne filtry, symulator What-If, wykres kaskadowy i alerty przekroczeń — działa bezpośrednio w przeglądarce bez Power BI.)*
 
-[![Podgląd dashboardu BOM](screenshots/power-bi-1.PNG)](https://mariusz-bialoszewski.github.io/bom-cost-variance-optimization/)
-
 Kompleksowe studium przypadku z obszaru **controllingu produkcji oraz optymalizacji kosztów materiałowych (Bill of Materials)**, zaprojektowane w **Power BI Desktop** oraz **Microsoft Excel 365**.
 
 Projekt odpowiada na dwa kluczowe pytania biznesowe:
@@ -16,7 +14,7 @@ Projekt odpowiada na dwa kluczowe pytania biznesowe:
 ## Podgląd raportów (Power BI & Excel)
 
 ### 1. Power BI – Analiza odchyleń kosztowych BOM (Strona 1)
-![Power BI - Analiza Odchyleń Kosztowych BOM](screenshots/power-bi-1.PNG)
+[![Podgląd dashboardu BOM](screenshots/power-bi-1.PNG)](https://mariusz-bialoszewski.github.io/bom-cost-variance-optimization/)
 
 ### 2. Power BI – Optymalizacja R&D i Symulacja Scenariuszy (Strona 2)
 ![Power BI - Optymalizacja R&D i Symulacja Scenariuszy](screenshots/power-bi-2.PNG)
