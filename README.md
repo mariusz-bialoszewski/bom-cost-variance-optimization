@@ -17,7 +17,7 @@ Projekt odpowiada na dwa kluczowe pytania biznesowe:
 [![Podgląd dashboardu BOM](screenshots/power-bi-1.PNG)](https://mariusz-bialoszewski.github.io/bom-cost-variance-optimization/)
 
 ### 2. Power BI – Optymalizacja R&D i Symulacja Scenariuszy (Strona 2)
-![Power BI - Optymalizacja R&D i Symulacja Scenariuszy](screenshots/power-bi-2.PNG)
+[![Podgląd dashboardu BOM](screenshots/power-bi-2.PNG)](https://mariusz-bialoszewski.github.io/bom-cost-variance-optimization/)
 
 ### 3. Microsoft Excel – Dashboard wykonawczy i model kalkulacyjny
 ![Excel - Dashboard wykonawczy KPI i wnioski](screenshots/excel-1.PNG)
